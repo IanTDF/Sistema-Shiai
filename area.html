@@ -59,6 +59,8 @@
     top: 0;
     left: 0;
     bottom: 0;
+    height: 100vh !important;
+    height: 100dvh !important;
     z-index: 1001;
     width: 250px;
     max-width: 80%;
@@ -182,13 +184,13 @@
 
   <!-- Menu lateral para trocar de área sem recarregar a página -->
   <div id="menuOverlay" onclick="fecharMenuAreas()"></div>
-  <nav id="menuAreas" aria-label="Escolher área">
+  <div id="menuAreas" role="navigation" aria-label="Escolher área">
     <div class="menu-topo">
       <span>Áreas</span>
       <button type="button" class="menu-fechar" onclick="fecharMenuAreas()" aria-label="Fechar menu">✕</button>
     </div>
     <div id="listaAreas"></div>
-  </nav>
+  </div>
 
 </body>
   
