@@ -1,356 +1,322 @@
 <!DOCTYPE html>
-<html>
-
+<html lang="pt-BR">
 <head>
-  <title>Área</title>
-
+  <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Acompanhamento das chaves</title>
 
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/picnic">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
 
- <style>
-  body {
-    font-family: Arial;
-    padding: 10px;
-    background: #f5f7fa;
-  }
+  <style>
+    :root {
+      --tinta: #0f2a4d;
+      --verde: #1c7a3f;
+      --verde-esc: #0f5128;
+      --papel: #f3f5f1;
+      --borda: #cfd6cb;
+      --cinza: #5c685a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--papel);
+      color: var(--tinta);
+      font-family: "Barlow", "Segoe UI", Arial, sans-serif;
+    }
 
-  #titulo {
-    text-align: center;
-    margin: 0;
-  }
+    .topo {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    h1 {
+      margin: 0;
+      font-family: "Barlow Condensed", "Barlow", sans-serif;
+      font-size: 32px;
+      line-height: 1.1;
+    }
+    .sub { margin: 2px 0 0; font-size: 15px; color: var(--cinza); }
 
-  /* ---------- Menu lateral de áreas ---------- */
-  /* o seletor antigo (auth.js) recarregava a página; o menu lateral o substitui */
-  #authAreaSel { display: none; }
+    .live {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      background: #fff;
+      border: 2px solid var(--borda);
+      border-radius: 20px;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--verde-esc);
+    }
+    .live small { font-weight: 500; color: var(--cinza); }
+    .dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: #2fb45a;
+      animation: pisca 1.8s ease-in-out infinite;
+    }
+    @keyframes pisca { 50% { opacity: .25; } }
+    @media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
 
-  .topo-area {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 15px;
-  }
-  .topo-area #titulo { flex: 1; }
-  .topo-area .espaco { width: 96px; }   /* equilibra o botão para o título ficar centralizado */
+    /* ---------- Filtros / resumo ---------- */
+    .resumo { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
+    .chip {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      padding: 8px 16px;
+      background: #fff;
+      border: 2px solid var(--borda);
+      border-radius: 8px;
+      font: inherit;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--tinta);
+      cursor: pointer;
+    }
+    .chip b { font-family: "Barlow Condensed", "Barlow", sans-serif; font-size: 24px; line-height: 1; }
+    .chip.on { background: var(--tinta); border-color: var(--tinta); color: #fff; }
+    .chip:focus-visible, .abrir:focus-visible { outline: 3px solid #e0a800; outline-offset: 2px; }
 
-  #btnMenuAreas {
-    width: auto;
-    margin: 0;
-    padding: 10px 14px;
-    background: #0f2a4d;
-    color: #fff;
-    font-size: 14px;
-    cursor: pointer;
-  }
+    /* ---------- Cartões ---------- */
+    .lista {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 16px;
+      align-items: stretch;
+    }
+    .card {
+      --cor: #9aa397;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 14px 16px;
+      background: #fff;
+      border: 2px solid var(--borda);
+      border-left: 8px solid var(--cor);
+      border-radius: 6px;
+    }
+    .card.and { --cor: #e0a800; }
+    .card.fin { --cor: var(--verde); }
 
-  #menuOverlay {
-    position: fixed;
-    inset: 0;
-    z-index: 1000;
-    background: rgba(0, 0, 0, 0.45);
-    opacity: 0;
-    visibility: hidden;
-    transition: opacity .2s, visibility .2s;
-  }
-  #menuOverlay.aberto { opacity: 1; visibility: visible; }
+    .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .nome { margin: 0; font-size: 20px; line-height: 1.2; overflow-wrap: anywhere; }
 
-  #menuAreas {
-    position: fixed;
-    top: 0;
-    left: 0;
-    bottom: 0;
-    z-index: 1001;
-    width: 250px;
-    max-width: 80%;
-    padding: 16px 14px;
-    background: #fff;
-    box-shadow: 2px 0 12px rgba(0, 0, 0, 0.25);
-    overflow-y: auto;
-    transform: translateX(-105%);
-    transition: transform .2s;
-  }
-  #menuAreas.aberto { transform: translateX(0); }
+    .badge {
+      flex: none;
+      padding: 2px 10px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      background: #e6e9e3;
+      color: #4a5448;
+    }
+    .badge.and { background: #fff1c2; color: #7a5a00; }
+    .badge.fin { background: #d9f1df; color: var(--verde-esc); }
 
-  #menuAreas .menu-topo {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 12px;
-    font-weight: bold;
-    font-size: 18px;
-    color: #0f2a4d;
-  }
-  #menuAreas .menu-fechar {
-    width: auto;
-    margin: 0;
-    padding: 4px 10px;
-    background: #eee;
-    cursor: pointer;
-  }
-  #menuAreas .item-area {
-    display: block;
-    width: 100%;
-    margin: 0 0 8px;
-    padding: 14px;
-    text-align: left;
-    background: #eee;
-    color: #0f2a4d;
-    font-size: 16px;
-    cursor: pointer;
-  }
-  #menuAreas .item-area.atual {
-    background: #0f2a4d;
-    color: #fff;
-  }
+    .meta { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 15px; font-weight: 600; }
+    .prog { font-size: 14px; color: var(--cinza); }
 
-  .luta {
-    background: white;
-    border: 1px solid #ddd;
-    padding: 12px;
-    margin-bottom: 12px;
-    border-radius: 12px;
-    box-shadow: 0 2px 6px rgba(0,0,0,0.05);
-  }
+    /* ---------- Classificação final ---------- */
+    .pod { border: 2px solid #cfe8d6; border-radius: 6px; overflow: hidden; }
+    .pod-t {
+      padding: 6px 12px;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--verde-esc);
+      background: linear-gradient(#e9f7ec, #d4efdb);
+    }
+    .pod-lin {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      border-top: 1px solid #d4efdb;
+      font-size: 17px;
+    }
+    .pod-lin .med { font-size: 20px; }
+    .pod-lin .pn { width: 22px; font-weight: 700; color: var(--verde-esc); }
+    .pod-lin .nm { flex: 1; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+    .pod-lin .det { font-size: 13px; color: var(--cinza); }
 
-  .cabecalho {
-    font-size: 12px;
-    color: #777;
-    margin-bottom: 6px;
-  }
+    .abrir {
+      display: block;
+      margin-top: auto;
+      padding: 10px;
+      text-align: center;
+      text-decoration: none;
+      font-weight: 700;
+      color: #fff;
+      background: var(--tinta);
+      border-radius: 6px;
+    }
+    .abrir:hover { background: #17407a; }
 
-  button {
-    margin: 4px 2px;
-    padding: 10px;
-    border-radius: 8px;
-    border: none;
-    background: #eee;
-    font-weight: bold;
-    font-size: 14px;
-    width: 48%;
-  }
-   /* atleta A (azul) */
-.btn-azul {
-  background: #1976d2;
-  color: white;
-}
+    .vazio { padding: 24px 0; font-size: 18px; color: var(--cinza); }
 
-/* atleta B (claro) */
-.btn-branco {
-  background: #eeeeee;
-  color: black;
-}
-
-  button:hover {
-   opacity: 0.85;
-  }
-  
-    .btn-editar {
-    width: auto;
-    margin-top: 8px;
-    padding: 6px 12px;
-    background: #fff3cd;
-    color: #555;
-    font-size: 13px;
-  }
-
-  .finalizada {
-    color: green;
-    font-weight: bold;
-  }
-
-  .cancelada {
-    color: #999;
-    font-style: italic;
-  }
-</style>
+    @media (max-width: 640px) {
+      body { padding: 12px; }
+      h1 { font-size: 26px; }
+      .lista { grid-template-columns: minmax(0, 1fr); }
+    }
+  </style>
 </head>
-
 <body>
 
-  <div class="container">
-
-
-    <div class="topo-area">
-      <button type="button" id="btnMenuAreas" onclick="abrirMenuAreas()">☰ Áreas</button>
-      <h2 id="titulo"></h2>
-      <span class="espaco"></span>
-    </div>
-
-    <div id="fila"></div>
-
+<header class="topo">
+  <div>
+    <h1>Acompanhamento das chaves</h1>
+    <p class="sub">Somente visualização. A página atualiza sozinha.</p>
   </div>
+  <div class="live"><span class="dot"></span>Ao vivo <small id="hora"></small></div>
+</header>
 
-  <!-- Menu lateral para trocar de área sem recarregar a página -->
-  <div id="menuOverlay" onclick="fecharMenuAreas()"></div>
-  <div id="menuAreas" role="navigation" aria-label="Escolher área">
-    <div class="menu-topo">
-      <span>Áreas</span>
-      <button type="button" class="menu-fechar" onclick="fecharMenuAreas()" aria-label="Fechar menu">✕</button>
-    </div>
-    <div id="listaAreas"></div>
-  </div>
+<section class="resumo" id="resumo"></section>
+<section class="lista" id="lista"></section>
 
-</body>
-  
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="auth.js" data-papeis="admin,mesario"></script>
 <script src="judo-store.js"></script>
 <script>
-// ================= DADOS =================
-let areaId = Number(new URLSearchParams(location.search).get("area"));
+// ============================================================
+// chaves.html — SOMENTE LEITURA.
+// Usa apenas getCategorias(), getLutas(), iniciarStore() e
+// onStoreUpdate() do judo-store.js. Nenhuma função de escrita
+// (atualizarResultado, corrigirResultado, distribuir..., etc.)
+// é chamada aqui.
+// ============================================================
+const ROTULOS = { melhorDe3: "Melhor de 3", rodizio: "Rodízio", mataMata: "Mata-mata" };
+const STATUS = {
+  "nao-iniciada": { txt: "Não iniciada", cls: "nao" },
+  "andamento":    { txt: "Em andamento", cls: "and" },
+  "finalizada":   { txt: "Finalizada",   cls: "fin" }
+};
+const MEDALHAS = ["", "🥇", "🥈", "🥉"];
+let filtro = "todas";
 
-if (!areaId) {
-  document.body.innerHTML = "<h2>Erro: nenhuma área selecionada</h2>";
-  throw new Error("Sem área selecionada");
+function esc(t) {
+  return String(t == null ? "" : t)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-document.getElementById("titulo").innerText = "Área " + areaId;
-
-function rotuloTipo(tipo) {
-  if (tipo === "melhorDe3") return "Melhor de 3";
-  if (tipo === "rodizio") return "Rodízio";
-  return "Mata-mata";
-}
-
-// ================= MENU LATERAL DE ÁREAS =================
-// Só troca qual área está sendo exibida e redesenha; não grava nada
-// e não chama nenhuma função de escrita do motor.
-function montarMenuAreas() {
-  let ids = getAreas().map(a => a.id);
-  document.getElementById("listaAreas").innerHTML = ids.map(id =>
-    `<button type="button" class="item-area${id === areaId ? " atual" : ""}" onclick="trocarArea(${id})">Área ${id}</button>`
-  ).join("");
-}
-
-function abrirMenuAreas() {
-  montarMenuAreas();
-  document.getElementById("menuAreas").classList.add("aberto");
-  document.getElementById("menuOverlay").classList.add("aberto");
-}
-
-function fecharMenuAreas() {
-  document.getElementById("menuAreas").classList.remove("aberto");
-  document.getElementById("menuOverlay").classList.remove("aberto");
-}
-
-function trocarArea(id) {
-  fecharMenuAreas();
-  if (id === areaId) return;
-  areaId = id;
-  document.getElementById("titulo").innerText = "Área " + areaId;
-
-  // mantém o endereço coerente (um F5 continua na área escolhida)
-  // sem criar nova página no histórico
-  let params = new URLSearchParams(location.search);
-  params.set("area", areaId);
-  history.replaceState(null, "", location.pathname + "?" + params.toString());
-
-  render();
-  window.scrollTo(0, 0);
-}
-
-document.addEventListener("keydown", e => {
-  if (e.key === "Escape") fecharMenuAreas();
-});
-
-// ================= AÇÕES (única tela que pode registrar resultado) =================
-// Toda ação de resultado passa OBRIGATORIAMENTE por atualizarResultado(),
-// função central do motor em judo-store.js. Esta tela nunca calcula
-// pontuação, nunca decide avanço de fase e nunca cria lutas — ela só
-// chama o motor e re-renderiza o que ele devolve.
-function registrar(idLuta, vencedor, tipoVitoria) {
-  atualizarResultado(idLuta, vencedor, tipoVitoria);
-  render();
-}
-function editarResultado(idLuta) {
-  if (!confirm("Editar o resultado desta luta?\nO resultado atual será apagado e você escolherá o novo.")) return;
-
-  let r = corrigirResultado(idLuta);   // vem do judo-store.js
-
-  if (!r.ok) {
-    alert(r.motivo);
-    return;
+// O motor marca categoria.finalizada no mata-mata e no melhor de 3.
+// No rodízio ele só pontua, então aqui a categoria é considerada
+// finalizada quando todas as lutas já foram realizadas.
+function statusCategoria(c, lutas) {
+  if (c.finalizada) return "finalizada";
+  if (c.tipo === "rodizio" && lutas.length && lutas.every(l => l.status === "finalizada")) {
+    return "finalizada";
   }
-  render();   // a luta volta pendente e os botões de resultado reaparecem
+  if (lutas.some(l => l.status === "finalizada")) return "andamento";
+  return "nao-iniciada";
 }
 
-// ================= RENDER =================
+// Mesma regra de classificação usada no chaveamento.html
+function podio(c, lutas) {
+  if (c.tipo === "rodizio") {
+    let ranking = classificacaoRodizio(c, lutas);   // mesma função do chaveamento.html
+    return ranking.slice(0, 3).map((r, i) => ({
+      pos: i + 1, nome: r[0], det: r[1].vitorias + " vit. e " + r[1].pontos + " pts"
+    }));
+  }
+
+  let r = c.resultadoFinal || {};
+  let linhas = [{ pos: 1, nome: r.campeao }, { pos: 2, nome: r.vice }];
+  String(r.terceiro || "").split(" / ")
+    .map(t => t.trim())
+    .filter(t => t && !/^bye$/i.test(t))
+    .forEach(t => linhas.push({ pos: 3, nome: t }));
+  return linhas.filter(x => x.nome);
+}
+
+function htmlPodio(c, lutas) {
+  let linhas = podio(c, lutas);
+  if (!linhas.length) return "";
+  return `
+    <div class="pod">
+      <div class="pod-t">Classificação final</div>
+      ${linhas.map(x => `
+        <div class="pod-lin">
+          <span class="med">${MEDALHAS[x.pos]}</span>
+          <span class="pn">${x.pos}º</span>
+          <span class="nm">${esc(x.nome)}</span>
+          ${x.det ? `<span class="det">${esc(x.det)}</span>` : ""}
+        </div>`).join("")}
+    </div>`;
+}
+
+function textoLutas(c, lutas) {
+  let feitas = lutas.filter(l => l.status === "finalizada").length;
+  if (c.tipo === "mataMata") return feitas + " luta(s) realizada(s)";
+  let total = lutas.filter(l => l.status !== "cancelada").length;
+  return feitas + " de " + total + " lutas realizadas";
+}
+
+function setFiltro(f) { filtro = f; render(); }
+
 function render() {
-  let lutas = getLutasDaArea(areaId);
-  let html = "";
+  let categorias = getCategorias();
+  let todas = getLutas();               // lido uma vez só
+  let porCat = {};
+  todas.forEach(l => { (porCat[l.categoriaId] = porCat[l.categoriaId] || []).push(l); });
 
-  if (!lutas.length) {
-    html = "<p>Nenhuma luta atribuída a esta área ainda.</p>";
-  }
-
-  lutas.forEach((l, i) => {
-    let categoria = getCategoriaPorId(l.categoriaId);
-    let nomeCategoria = categoria ? categoria.nome : "Categoria";
-    let faseLabel = l.tipo === "rodizio" ? `Rodada ${l.fase}`
-      : l.tipo === "mataMata" ? `Fase ${l.fase}`
-      : `Luta ${l.fase}`;
-
-    let cabecalho = `${nomeCategoria} — ${rotuloTipo(l.tipo)} — ${faseLabel}`;
-    let corpo = "";
-
-        if (l.status === "finalizada") {
-      let tipoTexto = l.tipoVitoria ? ` (${l.tipoVitoria})` : "";
-      corpo = `
-        <span class="finalizada">✔ Vencedor: ${l.vencedor}${tipoTexto}</span><br>
-        <button class="btn-editar" onclick="editarResultado(${l.id})">✏️ Editar resultado</button>
-      `;
-    }
-
-    else if (l.status === "cancelada") {
-      corpo = `<span class="cancelada">Cancelada (série já decidida)</span>`;
-    }
-    else if (l.tipo === "mataMata") {
-  corpo = `
-    <div style="display:flex; gap:4px;">
-      <button class="btn-azul" onclick="registrar(${l.id},'${l.atletaA}',null)">
-        ${l.atletaA}
-      </button>
-
-      <button class="btn-branco" onclick="registrar(${l.id},'${l.atletaB}',null)">
-        ${l.atletaB}
-      </button>
-    </div>
-  `;
-}
-    else {
-      // Melhor de 3 / Rodízio: escolha do vencedor + tipo de vitória
-      corpo = `
-        <div style="display:flex; flex-wrap:wrap; gap:4px;">
-  <button class="btn-azul" onclick="registrar(${l.id},'${l.atletaA}','ippon')">Ippon (${l.atletaA})</button>
-  <button class="btn-branco" onclick="registrar(${l.id},'${l.atletaB}','ippon')">Ippon (${l.atletaB})</button>
-
-  <button class="btn-azul" onclick="registrar(${l.id},'${l.atletaA}','waza')">Wazari (${l.atletaA})</button>
-  <button class="btn-branco" onclick="registrar(${l.id},'${l.atletaB}','waza')">Wazari (${l.atletaB})</button>
-
-  <button class="btn-azul" onclick="registrar(${l.id},'${l.atletaA}','yuko')">Yuko (${l.atletaA})</button>
-  <button class="btn-branco" onclick="registrar(${l.id},'${l.atletaB}','yuko')">Yuko (${l.atletaB})</button>
-</div>
-      `;
-    }
-
-    html += `
-      <div class="luta">
-        <div class="cabecalho">${cabecalho}</div>
-        <strong>#${i + 1} - ${l.atletaA} X ${l.atletaB}</strong><br>
-        ${corpo}
-      </div>
-    `;
+  let itens = categorias.map(c => {
+    let lutas = porCat[c.id] || [];
+    return { c, lutas, st: statusCategoria(c, lutas) };
   });
 
-  document.getElementById("fila").innerHTML = html;
+  let cont = { "todas": itens.length, "andamento": 0, "finalizada": 0, "nao-iniciada": 0 };
+  itens.forEach(i => cont[i.st]++);
+
+  let chips = [
+    ["todas", "Todas"], ["andamento", "Em andamento"],
+    ["finalizada", "Finalizadas"], ["nao-iniciada", "Não iniciadas"]
+  ];
+  document.getElementById("resumo").innerHTML = chips.map(([k, t]) =>
+    `<button class="chip${filtro === k ? " on" : ""}" onclick="setFiltro('${k}')"><b>${cont[k]}</b>${t}</button>`
+  ).join("");
+
+  let visiveis = itens.filter(i => filtro === "todas" || i.st === filtro);
+
+  let html = visiveis.map(({ c, lutas, st }) => {
+    let s = STATUS[st];
+    let n = (c.atletas || []).length;
+    return `
+      <article class="card ${s.cls}">
+        <div class="card-top">
+          <h2 class="nome">${esc(c.nome)}</h2>
+          <span class="badge ${s.cls}">${s.txt}</span>
+        </div>
+        <div class="meta">
+          <span>👥 ${n} atleta(s)</span>
+          <span>🥋 ${esc(ROTULOS[c.tipo] || "Chaveamento")}</span>
+        </div>
+        <div class="prog">${textoLutas(c, lutas)}</div>
+        ${st === "finalizada" ? htmlPodio(c, lutas) : ""}
+        <a class="abrir" href="chaveamento.html?categoria=${c.id}">Abrir chave</a>
+      </article>`;
+  }).join("");
+
+  if (!html) {
+    html = `<p class="vazio">${itens.length
+      ? "Nenhuma categoria neste filtro."
+      : "Nenhuma categoria cadastrada ainda."}</p>`;
+  }
+
+  document.getElementById("lista").innerHTML = html;
+  document.getElementById("hora").textContent = new Date().toLocaleTimeString("pt-BR");
 }
 
-// Espera os dados chegarem do Firebase, desenha e depois redesenha
-// automaticamente a cada mudança vinda de qualquer dispositivo
-// (ex.: o motor adicionou uma nova luta de mata-mata nesta área).
+// Espera os dados do Firebase e redesenha a cada mudança, de qualquer aparelho
 iniciarStore().then(() => {
   render();
   onStoreUpdate(() => render());
