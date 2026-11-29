@@ -36,6 +36,21 @@
 
     h1, h2, h3 { margin-bottom: 10px; }
 
+    /* ---------- Botão voltar ---------- */
+    .voltar {
+      display: inline-block;
+      margin: 0 0 14px;
+      padding: 8px 16px;
+      background: var(--tinta);
+      color: #fff;
+      border-radius: 6px;
+      font-size: 15px;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .voltar:hover { background: #17407a; }
+    .voltar:focus-visible { outline: 3px solid #e0a800; outline-offset: 2px; }
+
     /* ---------- Aviso ---------- */
     .aviso {
       background: #fff6d6;
@@ -421,6 +436,8 @@
 </head>
 <body>
 
+<a class="voltar" id="btnVoltar" href="chaves.html">← Voltar às categorias</a>
+
 <div class="aviso">📺 Esta tela é apenas de visualização. Resultados são registrados na tela de Área.</div>
 
 <header class="cab">
@@ -438,6 +455,15 @@
 <script src="firebase-config.js"></script>
 <script src="judo-store.js"></script>
 <script>
+// Botão voltar: leva para chaves.html mantendo qualquer outro parâmetro
+// do endereço (só remove o ?categoria=, que não faz sentido na lista).
+(function () {
+  let p = new URLSearchParams(location.search);
+  p.delete("categoria");
+  let resto = p.toString();
+  document.getElementById("btnVoltar").href = "chaves.html" + (resto ? "?" + resto : "");
+})();
+
 // ================= DADOS =================
 // Guarda só o ID: o restante é sempre relido do motor (judo-store.js),
 // para refletir automaticamente qualquer resultado registrado na área.
