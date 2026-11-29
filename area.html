@@ -17,7 +17,90 @@
 
   #titulo {
     text-align: center;
+    margin: 0;
+  }
+
+  /* ---------- Menu lateral de áreas ---------- */
+  /* o seletor antigo (auth.js) recarregava a página; o menu lateral o substitui */
+  #authAreaSel { display: none; }
+
+  .topo-area {
+    display: flex;
+    align-items: center;
+    gap: 10px;
     margin-bottom: 15px;
+  }
+  .topo-area #titulo { flex: 1; }
+  .topo-area .espaco { width: 96px; }   /* equilibra o botão para o título ficar centralizado */
+
+  #btnMenuAreas {
+    width: auto;
+    margin: 0;
+    padding: 10px 14px;
+    background: #0f2a4d;
+    color: #fff;
+    font-size: 14px;
+    cursor: pointer;
+  }
+
+  #menuOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    background: rgba(0, 0, 0, 0.45);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity .2s, visibility .2s;
+  }
+  #menuOverlay.aberto { opacity: 1; visibility: visible; }
+
+  #menuAreas {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 1001;
+    width: 250px;
+    max-width: 80%;
+    padding: 16px 14px;
+    background: #fff;
+    box-shadow: 2px 0 12px rgba(0, 0, 0, 0.25);
+    overflow-y: auto;
+    transform: translateX(-105%);
+    transition: transform .2s;
+  }
+  #menuAreas.aberto { transform: translateX(0); }
+
+  #menuAreas .menu-topo {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    font-weight: bold;
+    font-size: 18px;
+    color: #0f2a4d;
+  }
+  #menuAreas .menu-fechar {
+    width: auto;
+    margin: 0;
+    padding: 4px 10px;
+    background: #eee;
+    cursor: pointer;
+  }
+  #menuAreas .item-area {
+    display: block;
+    width: 100%;
+    margin: 0 0 8px;
+    padding: 14px;
+    text-align: left;
+    background: #eee;
+    color: #0f2a4d;
+    font-size: 16px;
+    cursor: pointer;
+  }
+  #menuAreas .item-area.atual {
+    background: #0f2a4d;
+    color: #fff;
   }
 
   .luta {
@@ -87,11 +170,25 @@
   <div class="container">
 
 
-    <h2 id="titulo"></h2>
+    <div class="topo-area">
+      <button type="button" id="btnMenuAreas" onclick="abrirMenuAreas()">☰ Áreas</button>
+      <h2 id="titulo"></h2>
+      <span class="espaco"></span>
+    </div>
 
     <div id="fila"></div>
 
   </div>
+
+  <!-- Menu lateral para trocar de área sem recarregar a página -->
+  <div id="menuOverlay" onclick="fecharMenuAreas()"></div>
+  <nav id="menuAreas" aria-label="Escolher área">
+    <div class="menu-topo">
+      <span>Áreas</span>
+      <button type="button" class="menu-fechar" onclick="fecharMenuAreas()" aria-label="Fechar menu">✕</button>
+    </div>
+    <div id="listaAreas"></div>
+  </nav>
 
 </body>
   
@@ -117,6 +214,47 @@ function rotuloTipo(tipo) {
   if (tipo === "rodizio") return "Rodízio";
   return "Mata-mata";
 }
+
+// ================= MENU LATERAL DE ÁREAS =================
+// Só troca qual área está sendo exibida e redesenha; não grava nada
+// e não chama nenhuma função de escrita do motor.
+function montarMenuAreas() {
+  let ids = getAreas().map(a => a.id);
+  document.getElementById("listaAreas").innerHTML = ids.map(id =>
+    `<button type="button" class="item-area${id === areaId ? " atual" : ""}" onclick="trocarArea(${id})">Área ${id}</button>`
+  ).join("");
+}
+
+function abrirMenuAreas() {
+  montarMenuAreas();
+  document.getElementById("menuAreas").classList.add("aberto");
+  document.getElementById("menuOverlay").classList.add("aberto");
+}
+
+function fecharMenuAreas() {
+  document.getElementById("menuAreas").classList.remove("aberto");
+  document.getElementById("menuOverlay").classList.remove("aberto");
+}
+
+function trocarArea(id) {
+  fecharMenuAreas();
+  if (id === areaId) return;
+  areaId = id;
+  document.getElementById("titulo").innerText = "Área " + areaId;
+
+  // mantém o endereço coerente (um F5 continua na área escolhida)
+  // sem criar nova página no histórico
+  let params = new URLSearchParams(location.search);
+  params.set("area", areaId);
+  history.replaceState(null, "", location.pathname + "?" + params.toString());
+
+  render();
+  window.scrollTo(0, 0);
+}
+
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") fecharMenuAreas();
+});
 
 // ================= AÇÕES (única tela que pode registrar resultado) =================
 // Toda ação de resultado passa OBRIGATORIAMENTE por atualizarResultado(),
