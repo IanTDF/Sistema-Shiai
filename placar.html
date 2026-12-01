@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Placar SHIAI</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&display=swap">
+<style>
+  :root { --verde:#1c7a3f; --marinho:#0f2a4d; --azul:#1565c0; --laranja:#f2a100; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:#14532d; overflow:hidden; cursor:none;
+    font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif; color:#fff; }
+  #app { position:fixed; inset:0; display:grid; grid-template-rows: 1fr 1fr 0.9fr; gap:1.2vh; padding:1.5vh 1.5vw;
+    background: radial-gradient(circle at 30% 20%, #2f9e57 0, #14532d 80%); }
+  .linha { position:relative; display:flex; align-items:center; padding:0 2.5vw; border-radius:2vh; overflow:hidden; }
+  .branco { background:#eef1fa; color:var(--marinho); }
+  .azul   { background:linear-gradient(#1e7ae0,#0f56b3); color:#fff; }
+  .linha.segura::before { content:""; position:absolute; right:0; top:0; bottom:0; width:48%; background:var(--laranja); opacity:.9; }
+  .nome { position:relative; flex:1; font-size:min(9vh,5.5vw); font-weight:800; text-transform:uppercase; white-space:nowrap;
+    overflow:hidden; text-overflow:ellipsis; }
+  .cartoes { position:relative; display:flex; gap:.6vw; margin-right:2vw; }
+  .cartao { width:3.4vh; height:5vh; border-radius:.6vh; background:#ffd400; border:.4vh solid #222; }
+  .cartao.vermelho { background:#e53935; }
+  .pontos { position:relative; font-size:min(22vh,13vw); font-weight:800; font-variant-numeric:tabular-nums; letter-spacing:.02em;
+    -webkit-text-stroke:.3vh rgba(255,255,255,.7); }
+  .branco .pontos { -webkit-text-stroke:.3vh rgba(15,42,77,.35); }
+  .linha.venc::after { content:"✔ VENCEDOR"; position:absolute; left:2.5vw; bottom:1vh; font-size:3.4vh; font-weight:800;
+    background:#fff; color:#0a6a2c; padding:.2vh 1vw; border-radius:1vh; }
+  .rodape { display:flex; align-items:center; justify-content:center; gap:3vw; border-radius:2vh; background:linear-gradient(#2c3560,#161b36);
+    border:.5vh solid #fff; position:relative; }
+  .tempo { font-size:min(26vh,16vw); font-weight:800; font-variant-numeric:tabular-nums; color:#7ddc6f; line-height:1; }
+  .tempo.parado { color:#ffe066; } .tempo.fim { color:#ff4d3d; }
+  .osae { display:none; position:absolute; right:1.5vw; top:1.2vh; bottom:1.2vh; width:15vw; border-radius:1.4vh; align-items:center;
+    justify-content:center; font-size:min(16vh,9vw); font-weight:800; }
+  .osae.on { display:flex; } .osae.b { background:#eef1fa; color:#1565c0; } .osae.a { background:#1565c0; color:#fff; border:.4vh solid #fff; }
+  .info { position:absolute; left:1.5vw; bottom:.8vh; font-size:2.6vh; opacity:.85; text-transform:uppercase; }
+  .aviso { position:absolute; left:50%; transform:translateX(-50%); top:.6vh; font-size:3vh; font-weight:800; color:#fff;
+    background:#c62828; padding:.2vh 1.4vw; border-radius:1vh; display:none; z-index:5; }
+  #ippon { position:fixed; inset:0; display:none; align-items:center; justify-content:center; z-index:10; font-size:30vh; font-weight:800;
+    letter-spacing:.04em; background:radial-gradient(circle,#ff8a1f,#8e1b0e); color:#fff; text-shadow:0 1vh 3vh rgba(0,0,0,.5); }
+  #espera { position:fixed; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center; z-index:8; text-align:center;
+    background:radial-gradient(circle at 50% 35%, #174a85 0, var(--marinho) 75%); }
+  #espera .marca { font-size:min(30vh,20vw); font-weight:800; letter-spacing:.12em; }
+  #espera .marca span { color:#4cd07d; }
+  #espera .sub { font-size:min(6vh,4vw); opacity:.85; letter-spacing:.2em; text-transform:uppercase; }
+  #espera .faixa { width:40vw; height:1vh; margin:2vh 0 3vh; border-radius:1vh; background:linear-gradient(90deg,#fff,#1c7a3f); }
+  #semcon { position:fixed; right:1vw; bottom:1vh; z-index:20; font-size:2.4vh; background:#c62828; padding:.3vh 1vw; border-radius:1vh; display:none; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="linha branco" id="lBranco"><div class="nome" id="nBranco"></div><div class="cartoes" id="cBranco"></div><div class="pontos" id="pBranco">000</div></div>
+  <div class="linha azul" id="lAzul"><div class="nome" id="nAzul"></div><div class="cartoes" id="cAzul"></div><div class="pontos" id="pAzul">000</div></div>
+  <div class="rodape"><div class="aviso" id="aviso"></div><div class="tempo" id="tempo">0:00</div><div class="osae" id="osae"></div><div class="info" id="info"></div></div>
+</div>
+<div id="ippon">IPPON</div>
+<div id="espera"><div class="marca">SHI<span>AI</span></div><div class="faixa"></div><div class="sub" id="esperaSub">Aguardando próxima luta</div></div>
+<div id="semcon">Sem conexão — o tempo segue correto, placar pode estar desatualizado</div>
+
+<!-- Tela pública: só carrega firebase-app + firestore (sem login, somente leitura) -->
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="placar-core.js"></script>
+<script>
+const area = Number(new URLSearchParams(location.search).get("area")) || 1;
+const $ = id => document.getElementById(id);
+const relogio = criarRelogio();
+let P = null, ipponMostrado = null, ipponAte = 0, semCon = false;
+const TEMPO_RESULTADO = 20000;
+
+PlacarStore.escutar(area, (p, snap) => {
+  relogio.observar(snap);
+  P = p; semCon = snap.metadata.fromCache;
+  $("semcon").style.display = semCon ? "block" : "none";
+  desenhar();
+});
+window.addEventListener("offline", () => { $("semcon").style.display = "block"; });
+window.addEventListener("online", () => { $("semcon").style.display = semCon ? "block" : "none"; });
+
+function cartoes(n) {
+  if (n >= REGRAS.shidoMax) return '<div class="cartao vermelho"></div>';
+  return '<div class="cartao"></div>'.repeat(n);
+}
+const dig = x => "" + x.i + x.w + x.y;
+
+function desenhar() {
+  const agora = relogio.agora();
+  const p = P;
+  const mostrarResultado = p && (p.estado === "finalizando" || (p.estado === "finalizada" && agora - (p.finalizadoEm || agora) < TEMPO_RESULTADO));
+  const ativo = p && (["selecionada", "emAndamento"].includes(p.estado) || mostrarResultado);
+  $("espera").style.display = ativo ? "none" : "flex";
+  $("esperaSub").textContent = "Área " + area + " · Aguardando próxima luta";
+  if (!ativo) { ipponMostrado = null; $("ippon").style.display = "none"; return; }
+
+  const d = derivar(p, agora);
+  $("nBranco").textContent = p.branco; $("nAzul").textContent = p.azul;
+  $("pBranco").textContent = dig(d.pts.branco); $("pAzul").textContent = dig(d.pts.azul);
+  $("cBranco").innerHTML = cartoes(p.shidos.branco); $("cAzul").innerHTML = cartoes(p.shidos.azul);
+  $("lBranco").classList.toggle("segura", d.osaeLado === "branco"); $("lAzul").classList.toggle("segura", d.osaeLado === "azul");
+
+  const t = $("tempo");
+  t.textContent = fmtTempo(d.restMs);
+  t.className = "tempo" + (d.esgotado ? " fim" : p.cron.rodando ? "" : " parado");
+  const o = $("osae");
+  o.className = "osae" + (d.osaeLado ? " on " + (d.osaeLado === "azul" ? "a" : "b") : "");
+  o.textContent = d.osaeLado ? String(Math.floor(d.osaeMs / 1000)).padStart(2, "0") : "";
+  $("info").textContent = [p.categoria, p.rotulo].filter(Boolean).join(" · ");
+
+  // aviso de hansoku-make / vencedor
+  const hk = d.hansoku.branco || d.hansoku.azul;
+  const av = $("aviso");
+  av.style.display = hk ? "block" : "none";
+  if (hk) av.textContent = REGRAS.shidoMax + " PENALIDADES — HANSOKU-MAKE";
+  const vencLado = mostrarResultado && p.resultado ? p.resultado.lado : null;
+  $("lBranco").classList.toggle("venc", vencLado === "branco"); $("lAzul").classList.toggle("venc", vencLado === "azul");
+
+  // tela de IPPON por alguns segundos (uma vez por luta/lado)
+  const chave = p.lutaId + ":" + d.ippon;
+  if (d.ippon && ipponMostrado !== chave) { ipponMostrado = chave; ipponAte = Date.now() + 3500; }
+  if (!d.ippon) ipponMostrado = null;
+  $("ippon").style.display = (d.ippon && Date.now() < ipponAte && !mostrarResultado) ? "flex" : "none";
+}
+setInterval(desenhar, 100);   // só redesenha: o tempo é DERIVADO do estado do servidor
+</script>
+</body>
+</html>
