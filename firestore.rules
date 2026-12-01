@@ -37,6 +37,17 @@ service cloud.firestore {
       allow update: if ehAdmin() || (ehMesario() && soMudou(['lutas']));
     }
 
+    // Placar eletrônico: leitura pública (a tela da TV não faz login) e SEM escrita pública.
+    // Só admin/mesário gravam, e apenas nesta coleção — o resultado oficial continua em /lutas
+    // (regras acima inalteradas). O documento não guarda dados pessoais (só nomes de atletas).
+    match /placares/{areaId} {
+      allow read: if true;
+      allow create, update: if (ehAdmin() || ehMesario())
+        && request.resource.data.areaId is int
+        && string(request.resource.data.areaId) == areaId;
+      allow delete: if ehAdmin();
+    }
+
     match /usuarios/{uid} {
       allow read: if logado() && (request.auth.uid == uid || ehAdmin());
       allow write: if ehAdmin();
