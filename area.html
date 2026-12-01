@@ -164,7 +164,40 @@
     color: #999;
     font-style: italic;
   }
+
+  /* ---------- Placar eletrônico (tela de controle) ---------- */
+  #telaControle { display:none; }
+  #telaControle button { width:auto; margin:0; }
+  .c-topo { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
+  .c-topo .tit { flex:1; font-size:13px; color:#555; line-height:1.2; }
+  .c-voltar { padding:12px 16px; background:#0f2a4d; color:#fff; }
+  .c-aviso { margin:6px 0; padding:8px 10px; border-radius:8px; background:#ffe3e0; color:#8a1c12; font-weight:bold; font-size:14px; }
+  .c-painel { border-radius:14px; padding:10px; margin-bottom:8px; }
+  .c-painel.branco { background:#fff; border:2px solid #cfd6e4; color:#0f2a4d; }
+  .c-painel.azul { background:#1565c0; color:#fff; }
+  .c-nome { display:flex; justify-content:space-between; align-items:center; font-weight:bold; font-size:18px; }
+  .c-pts { font-size:38px; font-weight:800; letter-spacing:2px; font-variant-numeric:tabular-nums; }
+  .c-grade { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:6px; }
+  .c-grade button { min-height:52px; font-size:15px; background:#0f2a4d; color:#fff; }
+  .c-painel.azul .c-grade button { background:#fff; color:#0f2a4d; }
+  .c-grade .shido { background:#ffd400 !important; color:#222 !important; }
+  .c-grade .osae { background:#f2a100 !important; color:#222 !important; }
+  .c-tempo { text-align:center; background:#161b36; color:#7ddc6f; border-radius:14px; padding:8px; margin-bottom:8px; }
+  .c-tempo .t { font-size:56px; font-weight:800; font-variant-numeric:tabular-nums; line-height:1.1; }
+  .c-tempo .o { font-size:20px; color:#ffd27a; min-height:24px; }
+  .c-linha { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; }
+  .c-linha button { flex:1; min-height:50px; font-size:15px; background:#eee; color:#0f2a4d; }
+  .c-linha .go { background:#1c7a3f; color:#fff; } .c-linha .stop { background:#c62828; color:#fff; }
+  .c-linha .fim { background:#0f2a4d; color:#fff; } .c-linha .perigo { background:#fff3cd; }
+  #telaControle button:disabled { opacity:.4; }
+  .sel-fin { display:flex; gap:6px; margin:8px 0; } .sel-fin button { flex:1; min-height:56px; }
+  #modalFin { position:fixed; inset:0; z-index:2000; background:rgba(0,0,0,.55); display:none; align-items:center; justify-content:center; padding:14px; }
+  #modalFin .cx { background:#fff; border-radius:14px; padding:16px; width:100%; max-width:420px; }
+  .badge { display:inline-block; padding:2px 8px; border-radius:10px; background:#f2a100; color:#222; font-size:12px; font-weight:bold; }
+  .btn-iniciar { width:100%; min-height:48px; background:#1c7a3f; color:#fff; font-size:16px; }
+  details.sem-placar { margin-top:8px; } details.sem-placar summary { font-size:13px; color:#777; cursor:pointer; }
 </style>
+
 </head>
 
 <body>
@@ -178,11 +211,14 @@
       <span class="espaco"></span>
     </div>
 
+    <p style="text-align:center;margin:0 0 10px"><a id="linkPlacar" target="_blank" rel="noopener">📺 Abrir placar público desta área</a></p>
     <div id="fila"></div>
+    <div id="telaControle"></div>
 
   </div>
 
   <!-- Menu lateral para trocar de área sem recarregar a página -->
+  <div id="modalFin"><div class="cx" id="modalFinCorpo"></div></div>
   <div id="menuOverlay" onclick="fecharMenuAreas()"></div>
   <div id="menuAreas" role="navigation" aria-label="Escolher área">
     <div class="menu-topo">
@@ -200,6 +236,7 @@
 <script src="firebase-config.js"></script>
 <script src="auth.js" data-papeis="admin,mesario"></script>
 <script src="judo-store.js"></script>
+<script src="placar-core.js"></script>
 <script>
 // ================= DADOS =================
 let areaId = Number(new URLSearchParams(location.search).get("area"));
@@ -250,7 +287,9 @@ function trocarArea(id) {
   params.set("area", areaId);
   history.replaceState(null, "", location.pathname + "?" + params.toString());
 
-  render();
+  modo = "lista";
+  ouvirPlacar();
+  atualizar();
   window.scrollTo(0, 0);
 }
 
@@ -338,6 +377,8 @@ function render() {
       `;
     }
 
+    if (l.status === "pendente") corpo = acoesPlacar(l, corpo);
+
     html += `
       <div class="luta">
         <div class="cabecalho">${cabecalho}</div>
@@ -350,12 +391,231 @@ function render() {
   document.getElementById("fila").innerHTML = html;
 }
 
-// Espera os dados chegarem do Firebase, desenha e depois redesenha
-// automaticamente a cada mudança vinda de qualquer dispositivo
-// (ex.: o motor adicionou uma nova luta de mata-mata nesta área).
+// ================= PLACAR ELETRÔNICO (integração) =================
+// O placar só guarda o estado ao vivo (coleção "placares"). O resultado oficial
+// continua sendo gravado SOMENTE por atualizarResultado() (motor).
+const $ = id => document.getElementById(id);
+const escH = t => String(t == null ? "" : t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const sessaoId = (() => { let s = localStorage.getItem("shiai_sessao"); if (!s) { s = novoId(); localStorage.setItem("shiai_sessao", s); } return s; })();
+let placar = null, placarSnap = null, modo = "lista", cancelaPlacar = null, relogio = criarRelogio();
+let ultimoClique = {}, ultBat = 0, autoOsae = { n: null, t: 0 }, finalizandoLocal = false, reconc = 0;
+const ativo = p => p && ATIVOS.includes(p.estado);
+const souControlador = () => placar && placar.controleSessaoId === sessaoId;
+const online = () => navigator.onLine && !(placarSnap && placarSnap.metadata.fromCache);
+
+function ouvirPlacar() {
+  if (cancelaPlacar) cancelaPlacar();
+  relogio = criarRelogio(); placar = null; placarSnap = null;
+  $("linkPlacar").href = "placar.html?area=" + areaId;
+  cancelaPlacar = PlacarStore.escutar(areaId, (p, snap) => { relogio.observar(snap); placar = p; placarSnap = snap; reconciliar(); atualizar(); });
+}
+
+// Mantém placar e motor coerentes (ex.: resultado lançado pelo caminho antigo, ou queda no meio da finalização)
+function reconciliar() {
+  if (!placar || Date.now() - reconc < 1500) return;
+  const l = getLutaPorId(placar.lutaId);
+  if (ativo(placar) && l && l.status !== "pendente") { reconc = Date.now(); PlacarStore.cancelar(areaId, sessaoId, { forcar: true }).catch(() => {}); }
+  else if (placar.estado === "finalizando" && souControlador() && !finalizandoLocal && l && l.status === "finalizada") { reconc = Date.now(); PlacarStore.concluirFinalizacao(areaId, sessaoId).catch(() => {}); }
+}
+
+function atualizar() {
+  if (modo === "controle" && !(placar && (ativo(placar) || placar.estado === "finalizando"))) modo = "lista";
+  const c = modo === "controle";
+  document.querySelector(".topo-area").style.display = c ? "none" : "";
+  $("fila").style.display = c ? "none" : ""; $("linkPlacar").parentNode.style.display = c ? "none" : "";
+  $("telaControle").style.display = c ? "block" : "none";
+  if (c) renderControle(); else render();
+}
+
+function erroCmd(e) {
+  const msg = {
+    SEM_CONTROLE: "Outro dispositivo está controlando este placar. Use 'Assumir controle'.",
+    AREA_OCUPADA: "Já existe uma luta ativa nesta área. Retome ou finalize a luta atual.",
+    SEM_LUTA: "Esta luta não está mais ativa no placar.",
+    JA_ATIVA: "Esta luta já está ativa."
+  }[e && e.codigo] || (e && e.codigo === "unavailable" ? "Sem conexão. O comando NÃO foi enviado." : (e && e.message) || "Erro ao enviar o comando.");
+  alert("⚠️ " + msg);
+}
+
+// ---------- lista ----------
+function acoesPlacar(l, corpoManual) {
+  const pronta = l.atletaA && l.atletaB && l.atletaA !== "BYE" && l.atletaB !== "BYE";
+  if (!pronta) return corpoManual;
+  const minha = ativo(placar) && placar.lutaId === l.id;
+  let h = "";
+  if (minha) {
+    h = `<span class="badge">${placar.iniciada ? "● EM ANDAMENTO" : "SELECIONADA"}</span>
+      <button class="btn-iniciar" onclick="retomar(${l.id})">▶ Retomar controle</button>
+      <button class="btn-editar" onclick="resetarLuta()">↺ Resetar luta</button>`;
+    return h;   // enquanto ativa, o registro direto fica oculto (um só caminho de finalização)
+  }
+  const ocupada = ativo(placar);
+  h = `<button class="btn-iniciar" ${ocupada ? "disabled" : ""} onclick="iniciarLuta(${l.id})">▶ Iniciar luta</button>` +
+      (ocupada ? `<div style="font-size:12px;color:#888">Há uma luta ativa nesta área.</div>` : "");
+  return h + `<details class="sem-placar"><summary>Registrar resultado sem placar</summary>${corpoManual}</details>`;
+}
+
+async function iniciarLuta(id) {
+  try {
+    await PlacarStore.selecionar(areaId, id, sessaoId, Number(localStorage.getItem("placarDuracao")) || undefined);
+    modo = "controle"; atualizar();
+  } catch (e) { erroCmd(e); }
+}
+async function retomar(id) {
+  try {
+    if (!souControlador() && !confirm("Outro dispositivo está controlando esta luta.\nAssumir o controle aqui?")) return;
+    if (!souControlador()) await PlacarStore.assumir(areaId, sessaoId);
+    modo = "controle"; atualizar();
+  } catch (e) { erroCmd(e); }
+}
+async function resetarLuta() {
+  if (!confirm("RESETAR a luta?\nPontos, penalidades e tempo do placar serão descartados. A luta continua pendente.")) return;
+  if (!confirm("Tem certeza? Esta ação não pode ser desfeita.")) return;
+  try { await PlacarStore.cancelar(areaId, sessaoId, { forcar: true }); modo = "lista"; atualizar(); } catch (e) { erroCmd(e); }
+}
+
+// ---------- tela de controle ----------
+async function cmd(tipo, args) {
+  const k = tipo + JSON.stringify(args || {});
+  if (Date.now() - (ultimoClique[k] || 0) < 400) return;      // evita toque duplo
+  ultimoClique[k] = Date.now();
+  if (!online()) { alert("⚠️ Sem conexão. O comando NÃO foi enviado (o cronômetro continua correto)."); return; }
+  try { await PlacarStore.comando(areaId, sessaoId, tipo, args); } catch (e) { erroCmd(e); }
+}
+function parseTempo(t) {
+  t = String(t || "").trim().replace(",", ".");
+  const m = t.match(/^(\d+):(\d{1,2})$/);
+  if (m) return (Number(m[1]) * 60 + Number(m[2])) * 1000;
+  return /^\d+(\.\d+)?$/.test(t) ? Math.round(parseFloat(t) * 60000) : NaN;   // número puro = minutos
+}
+function definirTempo() {
+  const ms = parseTempo(prompt("Novo tempo restante (mm:ss):", "")); if (isNaN(ms)) return;
+  cmd("definirTempo", { ms });
+}
+function duracao(seg) {
+  const ms = seg ? seg * 1000 : parseTempo(prompt("Duração da luta em minutos (ex.: 2,5 ou 3:30):", ""));
+  if (isNaN(ms)) return;
+  localStorage.setItem("placarDuracao", ms);
+  cmd("duracao", { ms });
+}
+async function voltar() {
+  if (placar && placar.estado === "selecionada" && !placar.iniciada && souControlador()) {
+    try { await PlacarStore.cancelar(areaId, sessaoId, { soSeNaoIniciada: true }); } catch (e) { if (!["JA_INICIADA", "SEM_LUTA"].includes(e.codigo)) { erroCmd(e); return; } }
+  }
+  modo = "lista"; atualizar();   // luta iniciada: só volta à lista, nada é cancelado
+}
+
+function painel(lado, d) {
+  const p = placar, nome = p[lado], x = d.pts[lado], pode = souControlador() && online() && p.estado !== "finalizando";
+  const di = pode && p.iniciada ? "" : "disabled";
+  const osaeOn = !!d.osaeLado;
+  return `<div class="c-painel ${lado}">
+    <div class="c-nome"><span>${lado === "azul" ? "🔵" : "⚪"} ${escH(nome)}</span><span class="c-pts">${x.i}${x.w}${x.y}</span></div>
+    <div class="c-grade">
+      <button ${di} onclick="cmd('ponto',{lado:'${lado}',tipo:'i'})">Ippon</button>
+      <button ${di} onclick="cmd('ponto',{lado:'${lado}',tipo:'w'})">Waza-ari</button>
+      <button ${di} onclick="cmd('ponto',{lado:'${lado}',tipo:'y'})">Yuko</button>
+      <button class="shido" ${di} onclick="cmd('shido',{lado:'${lado}'})">Shido ${p.shidos[lado]}/${REGRAS.shidoMax}</button>
+      <button class="osae" ${di || osaeOn ? "disabled" : ""} style="grid-column:span 2" onclick="cmd('osaeIniciar',{lado:'${lado}'})">Osaekomi</button>
+    </div></div>`;
+}
+
+function renderControle() {
+  const p = placar; if (!p) return;
+  const d = derivar(p, relogio.agora()), meu = souControlador(), on = online();
+  const pode = meu && on && p.estado !== "finalizando";
+  const rod = p.cron.rodando, temHist = Object.keys(p.hist || {}).length > 0;
+  $("telaControle").innerHTML = `
+    <div class="c-topo"><button class="c-voltar" onclick="voltar()">← Voltar</button>
+      <div class="tit"><b>Área ${areaId}</b> · ${escH(p.categoria)}<br>${escH(p.rotulo)}</div></div>
+    ${!on ? `<div class="c-aviso">Sem conexão — comandos desativados. O tempo segue correto.</div>` : ""}
+    ${!meu ? `<div class="c-aviso">Outro dispositivo controla esta luta. <button style="margin-left:6px;padding:6px 10px" onclick="retomar(${p.lutaId})">Assumir controle</button></div>` : ""}
+    ${p.estado === "finalizando" ? `<div class="c-aviso">Finalização pendente. <button style="margin-left:6px;padding:6px 10px" onclick="finalizarFluxo()">Concluir finalização</button></div>` : ""}
+    ${painel("branco", d)}${painel("azul", d)}
+    <div class="c-tempo"><div class="t" id="cTempo">${fmtTempo(d.restMs)}</div><div class="o" id="cOsae"></div></div>
+    <div class="c-linha">
+      ${rod ? `<button class="stop" ${pode ? "" : "disabled"} onclick="cmd('pausar')">⏸ Pausar</button>`
+            : `<button class="go" ${pode ? "" : "disabled"} onclick="cmd('iniciar')">▶ ${p.iniciada ? "Continuar" : "Iniciar"}</button>`}
+      <button ${d.osaeLado && pode ? "" : "disabled"} onclick="cmd('osaeFim',{})">Toketa</button>
+      <button ${pode ? "" : "disabled"} onclick="if(confirm('Reiniciar o cronômetro?'))cmd('reiniciar')">Reiniciar</button>
+      <button ${pode ? "" : "disabled"} onclick="definirTempo()">Definir tempo</button>
+    </div>
+    <div class="c-linha">
+      <span style="align-self:center;font-size:13px">Duração:</span>
+      ${REGRAS.duracoesRapidas.map(s => `<button ${pode ? "" : "disabled"} style="${p.cron.duracaoMs === s * 1000 ? "outline:3px solid #1c7a3f" : ""}" onclick="duracao(${s})">${s / 60} min</button>`).join("")}
+      <button ${pode ? "" : "disabled"} onclick="duracao(0)">Outra</button>
+    </div>
+    <div class="c-linha">
+      <button class="perigo" ${pode && temHist ? "" : "disabled"} onclick="cmd('desfazer')">↶ Desfazer</button>
+      <button class="fim" ${pode && p.iniciada ? "" : "disabled"} onclick="abrirFinalizar()">🏁 Finalizar luta</button>
+      <button class="perigo" ${on ? "" : "disabled"} onclick="resetarLuta()">↺ Resetar</button>
+    </div>`;
+}
+
+// ---------- finalização (usa o fluxo oficial do motor) ----------
+function abrirFinalizar() {
+  const p = placar, d = derivar(p, relogio.agora()), luta = getLutaPorId(p.lutaId);
+  const sug = d.sugestao, extra = { ippon: "ippon", hansoku: "hansoku-make", waza: "waza-ari", yuko: "yuko", shido: "vantagem de shido" };
+  window._finLuta = luta;
+  $("modalFinCorpo").innerHTML = `<h3 style="margin:0 0 6px">Finalizar luta</h3>
+    <div>${sug ? `Sugestão pelo placar: <b>${escH(p[sug.lado])}</b> (${extra[sug.tipo]})` : "Placar empatado: escolha o vencedor."}</div>
+    <div class="sel-fin">
+      <button class="btn-branco" style="${sug && sug.lado === "branco" ? "outline:4px solid #1c7a3f" : ""}" onclick="escolherVencedor('branco')">⚪ ${escH(p.branco)}</button>
+      <button class="btn-azul" style="${sug && sug.lado === "azul" ? "outline:4px solid #1c7a3f" : ""}" onclick="escolherVencedor('azul')">🔵 ${escH(p.azul)}</button>
+    </div><div id="finTipo"></div>
+    <button style="width:100%;margin-top:10px;background:#eee" onclick="$('modalFin').style.display='none'">Cancelar</button>`;
+  $("modalFin").style.display = "flex";
+}
+function escolherVencedor(lado) {
+  const p = placar, d = derivar(p, relogio.agora()), t = tipoVitoriaMotor(d.pts, lado), luta = window._finLuta;
+  if (t || (luta && luta.tipo === "mataMata")) { confirmarFim(lado, t); return; }
+  // vitória sem pontuação em rodízio/melhor de 3: o motor exige o tipo -> o mesário escolhe
+  $("finTipo").innerHTML = `<div style="margin:6px 0">Vencedor sem pontuação. Registrar como:</div><div class="sel-fin">` +
+    ["ippon", "waza", "yuko"].map(k => `<button style="background:#0f2a4d;color:#fff" onclick="confirmarFim('${lado}','${k}')">${k === "waza" ? "Waza-ari" : k[0].toUpperCase() + k.slice(1)}</button>`).join("") + `</div>`;
+}
+let _fin = null;
+function confirmarFim(lado, tipoVitoria) {
+  _fin = { lado, vencedor: placar[lado], tipoVitoria: tipoVitoria || null };
+  $("modalFin").style.display = "none";
+  finalizarFluxo();
+}
+async function finalizarFluxo() {
+  const p = placar; if (!p || finalizandoLocal) return;
+  const r = _fin || p.resultado; if (!r) return;
+  finalizandoLocal = true;
+  try {
+    await PlacarStore.marcarFinalizando(areaId, sessaoId, r);              // 1) trava e guarda a intenção
+    atualizarResultado(p.lutaId, r.vencedor, r.tipoVitoria);               // 2) motor: único gravador do resultado oficial (idempotente)
+    await Promise.race([db.waitForPendingWrites(), new Promise((_, rj) => setTimeout(() => rj({ codigo: "unavailable" }), 10000))]);
+    await new Promise(ok => setTimeout(ok, 400));
+    const l = getLutaPorId(p.lutaId);
+    if (!l || l.status !== "finalizada") throw { codigo: "resultado", message: "O resultado não foi confirmado pelo servidor. Toque em 'Concluir finalização' para tentar de novo." };
+    await PlacarStore.concluirFinalizacao(areaId, sessaoId);                // 3) placar encerrado -> espera
+    _fin = null; modo = "lista";
+  } catch (e) { erroCmd(e); }
+  finally { finalizandoLocal = false; atualizar(); }
+}
+
+// Relógio da tela (só exibição: o tempo é DERIVADO do estado do servidor) + marco automático do osaekomi + batimento
+setInterval(() => {
+  if (!placar || !(ativo(placar) || placar.estado === "finalizando")) return;
+  const d = derivar(placar, relogio.agora());
+  const t = $("cTempo"); if (t) t.textContent = fmtTempo(d.restMs);
+  const o = $("cOsae"); if (o) o.textContent = d.osaeLado ? "Osaekomi " + (d.osaeLado === "azul" ? "🔵 " : "⚪ ") + Math.floor(d.osaeMs / 1000) + " s" : "";
+  if (!souControlador() || !navigator.onLine) return;
+  if (osaeAtiva(placar) && d.osaeMs >= REGRAS.osae.ippon && !(autoOsae.n === placar.osaeN && Date.now() - autoOsae.t < 3000)) {
+    autoOsae = { n: placar.osaeN, t: Date.now() };
+    PlacarStore.comando(areaId, sessaoId, "osaeFim", { auto: true }, "osae-auto-" + placar.lutaId + "-" + placar.osaeN).catch(() => {});
+  }
+  if ((placar.cron.rodando || osaeAtiva(placar)) && Date.now() - ultBat > 5000) { ultBat = Date.now(); PlacarStore.batimento(areaId); }
+}, 200);
+window.addEventListener("online", () => atualizar());
+window.addEventListener("offline", () => atualizar());
+
 iniciarStore().then(() => {
   render();
-  onStoreUpdate(() => render());
+  ouvirPlacar();
+  onStoreUpdate(() => { reconciliar(); atualizar(); });
 });
 </script>
 
