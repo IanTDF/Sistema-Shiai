@@ -84,42 +84,40 @@ function cartoes(n) {
 }
 const dig = x => "" + x.i + x.w + x.y;
 
+const _c = {};
+function S(id, prop, v) { if (_c[id + prop] === v) return; _c[id + prop] = v; const e = $(id); if (prop === "cls") e.className = v; else if (prop === "dsp") e.style.display = v; else e[prop] = v; }
+
 function desenhar() {
   const agora = relogio.agora();
   const p = P;
   const mostrarResultado = p && (p.estado === "finalizando" || (p.estado === "finalizada" && agora - (p.finalizadoEm || agora) < TEMPO_RESULTADO));
   const ativo = p && (["selecionada", "emAndamento"].includes(p.estado) || mostrarResultado);
-  $("espera").style.display = ativo ? "none" : "flex";
-  $("esperaSub").textContent = "Área " + area + " · Aguardando próxima luta";
-  if (!ativo) { ipponMostrado = null; $("ippon").style.display = "none"; return; }
+  S("espera", "dsp", ativo ? "none" : "flex");
+  S("esperaSub", "textContent", "Área " + area + " · Aguardando próxima luta");
+  if (!ativo) { ipponMostrado = null; S("ippon", "dsp", "none"); return; }
 
   const d = derivar(p, agora);
-  $("nBranco").textContent = p.branco; $("nAzul").textContent = p.azul;
-  $("pBranco").textContent = dig(d.pts.branco); $("pAzul").textContent = dig(d.pts.azul);
-  $("cBranco").innerHTML = cartoes(p.shidos.branco); $("cAzul").innerHTML = cartoes(p.shidos.azul);
-  $("lBranco").classList.toggle("segura", d.osaeLado === "branco"); $("lAzul").classList.toggle("segura", d.osaeLado === "azul");
-
-  const t = $("tempo");
-  t.textContent = fmtTempo(d.restMs);
-  t.className = "tempo" + (d.esgotado ? " fim" : p.cron.rodando ? "" : " parado");
-  const o = $("osae");
-  o.className = "osae" + (d.osaeLado ? " on " + (d.osaeLado === "azul" ? "a" : "b") : "");
-  o.textContent = d.osaeLado ? String(Math.floor(d.osaeMs / 1000)).padStart(2, "0") : "";
-  $("info").textContent = [p.categoria, p.rotulo].filter(Boolean).join(" · ");
-
-  // aviso de hansoku-make / vencedor
-  const hk = d.hansoku.branco || d.hansoku.azul;
-  const av = $("aviso");
-  av.style.display = hk ? "block" : "none";
-  if (hk) av.textContent = REGRAS.shidoMax + " PENALIDADES — HANSOKU-MAKE";
+  S("nBranco", "textContent", p.branco); S("nAzul", "textContent", p.azul);
+  S("pBranco", "textContent", dig(d.pts.branco)); S("pAzul", "textContent", dig(d.pts.azul));
+  S("cBranco", "innerHTML", cartoes(p.shidos.branco)); S("cAzul", "innerHTML", cartoes(p.shidos.azul));
   const vencLado = mostrarResultado && p.resultado ? p.resultado.lado : null;
-  $("lBranco").classList.toggle("venc", vencLado === "branco"); $("lAzul").classList.toggle("venc", vencLado === "azul");
+  S("lBranco", "cls", "linha branco" + (d.osaeLado === "branco" ? " segura" : "") + (vencLado === "branco" ? " venc" : ""));
+  S("lAzul", "cls", "linha azul" + (d.osaeLado === "azul" ? " segura" : "") + (vencLado === "azul" ? " venc" : ""));
 
-  // tela de IPPON por alguns segundos (uma vez por luta/lado)
+  S("tempo", "textContent", fmtTempo(d.restMs));
+  S("tempo", "cls", "tempo" + (d.esgotado ? " fim" : p.cron.rodando ? "" : " parado"));
+  S("osae", "cls", "osae" + (d.osaeLado ? " on " + (d.osaeLado === "azul" ? "a" : "b") : ""));
+  S("osae", "textContent", d.osaeLado ? String(Math.floor(d.osaeMs / 1000)).padStart(2, "0") : "");
+  S("info", "textContent", [p.categoria, p.rotulo].filter(Boolean).join(" · "));
+
+  const hk = d.hansoku.branco || d.hansoku.azul;
+  S("aviso", "dsp", hk ? "block" : "none");
+  if (hk) S("aviso", "textContent", REGRAS.shidoMax + " PENALIDADES — HANSOKU-MAKE");
+
   const chave = p.lutaId + ":" + d.ippon;
   if (d.ippon && ipponMostrado !== chave) { ipponMostrado = chave; ipponAte = Date.now() + 3500; }
   if (!d.ippon) ipponMostrado = null;
-  $("ippon").style.display = (d.ippon && Date.now() < ipponAte && !mostrarResultado) ? "flex" : "none";
+  S("ippon", "dsp", (d.ippon && Date.now() < ipponAte && !mostrarResultado) ? "flex" : "none");
 }
 setInterval(desenhar, 100);   // só redesenha: o tempo é DERIVADO do estado do servidor
 </script>
