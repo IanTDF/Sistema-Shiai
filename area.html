@@ -195,6 +195,8 @@
   #modalFin .cx { background:#fff; border-radius:14px; padding:16px; width:100%; max-width:420px; }
   .badge { display:inline-block; padding:2px 8px; border-radius:10px; background:#f2a100; color:#222; font-size:12px; font-weight:bold; }
   .btn-iniciar { width:100%; min-height:48px; background:#1c7a3f; color:#fff; font-size:16px; }
+  .c-cel { display:flex; flex-direction:column; gap:3px; }
+  .c-painel .c-grade button.menos { min-height:30px; font-size:22px; line-height:1; padding:0; background:#c62828; color:#fff; }
   details.sem-placar { margin-top:8px; } details.sem-placar summary { font-size:13px; color:#777; cursor:pointer; }
 </style>
 
@@ -212,6 +214,7 @@
     </div>
 
     <p style="text-align:center;margin:0 0 10px"><a id="linkPlacar" target="_blank" rel="noopener">📺 Abrir placar público desta área</a></p>
+    <div id="bannerAtiva"></div>
     <div id="fila"></div>
     <div id="telaControle"></div>
 
@@ -403,12 +406,34 @@ const ativo = p => p && ATIVOS.includes(p.estado);
 const souControlador = () => placar && placar.controleSessaoId === sessaoId;
 const online = () => navigator.onLine && !(placarSnap && placarSnap.metadata.fromCache);
 
+let verServ = 0, tOuvir = 0, ultHtmlCtl = "";
+const placarPronto = () => !!placarSnap && (!placarSnap.metadata.fromCache || Date.now() - tOuvir > 2500);
+
 function ouvirPlacar() {
   if (cancelaPlacar) cancelaPlacar();
-  relogio = criarRelogio(); placar = null; placarSnap = null;
+  relogio = criarRelogio(); placar = null; placarSnap = null; verServ = 0; tOuvir = Date.now(); ultHtmlCtl = "";
   $("linkPlacar").href = "placar.html?area=" + areaId;
-  cancelaPlacar = PlacarStore.escutar(areaId, (p, snap) => { relogio.observar(snap); placar = p; placarSnap = snap; reconciliar(); atualizar(); });
+  cancelaPlacar = PlacarStore.escutar(areaId, (p, snap) => {
+    relogio.observar(snap); placarSnap = snap;
+    if (!snap.metadata.fromCache && p) verServ = p.versao || 0;
+    // não deixa um estado MAIS ANTIGO (cache/atraso) sobrescrever o que o painel já mostra
+    const velho = placar && (!p ? snap.metadata.fromCache : (p.versao || 0) < (placar.versao || 0));
+    if (!velho) placar = p;
+    reconciliar(); atualizar();
+  });
+  setTimeout(atualizar, 2600);
 }
+// Lê o estado direto do servidor e adota (usado ao retomar, em erro e quando o listener atrasa)
+async function ressincronizar(forcar) {
+  try {
+    const s = await PlacarStore.lerServidor(areaId);
+    if (forcar || !placar || (s && (s.versao || 0) >= (placar.versao || 0)) || !s) { placar = s; }
+    verServ = s ? s.versao || 0 : 0;
+  } catch (e) { console.warn("ressincronizar:", e); }
+  atualizar();
+}
+// Após um comando confirmado, se o listener não trouxe a versão em ~2s, busca do servidor
+function vigiar(v) { setTimeout(() => { if (verServ < v) ressincronizar(false); }, 2000); }
 
 // Mantém placar e motor coerentes (ex.: resultado lançado pelo caminho antigo, ou queda no meio da finalização)
 function reconciliar() {
@@ -418,13 +443,23 @@ function reconciliar() {
   else if (placar.estado === "finalizando" && souControlador() && !finalizandoLocal && l && l.status === "finalizada") { reconc = Date.now(); PlacarStore.concluirFinalizacao(areaId, sessaoId).catch(() => {}); }
 }
 
+function renderBanner() {
+  const b = $("bannerAtiva");
+  if (modo !== "lista") { b.innerHTML = ""; return; }
+  if (!placarPronto()) { b.innerHTML = `<div class="c-aviso" style="background:#fff3cd;color:#7a5b00">Sincronizando placar…</div>`; return; }
+  if (placar && (ativo(placar) || placar.estado === "finalizando")) {
+    b.innerHTML = `<div class="c-aviso" style="background:#e3f2e8;color:#0a4d22">● Luta ativa: ${escH(placar.branco)} × ${escH(placar.azul)}
+      <button style="width:auto;padding:8px 12px;margin:4px 6px 0 0" onclick="retomar(${placar.lutaId})">▶ Retomar controle</button>
+      <button style="width:auto;padding:8px 12px;margin:4px 0 0" onclick="resetarLuta()">↺ Resetar</button></div>`;
+  } else b.innerHTML = "";
+}
 function atualizar() {
   if (modo === "controle" && !(placar && (ativo(placar) || placar.estado === "finalizando"))) modo = "lista";
   const c = modo === "controle";
   document.querySelector(".topo-area").style.display = c ? "none" : "";
   $("fila").style.display = c ? "none" : ""; $("linkPlacar").parentNode.style.display = c ? "none" : "";
   $("telaControle").style.display = c ? "block" : "none";
-  if (c) renderControle(); else render();
+  if (c) renderControle(); else { ultHtmlCtl = ""; render(); renderBanner(); }
 }
 
 function erroCmd(e) {
@@ -456,16 +491,29 @@ function acoesPlacar(l, corpoManual) {
 }
 
 async function iniciarLuta(id) {
+  if (!placarPronto()) { alert("Aguarde: sincronizando o placar desta área."); return; }
   try {
-    await PlacarStore.selecionar(areaId, id, sessaoId, Number(localStorage.getItem("placarDuracao")) || undefined);
+    const p = await PlacarStore.selecionar(areaId, id, sessaoId, Number(localStorage.getItem("placarDuracao")) || undefined);
+    placar = p; verServ = 0;                 // abre já com o estado criado: não depende do listener
     modo = "controle"; atualizar();
-  } catch (e) { erroCmd(e); }
+  } catch (e) {
+    if (e.codigo === "JA_ATIVA" || e.codigo === "AREA_OCUPADA") {
+      await ressincronizar(true);            // descobre o que realmente existe no servidor
+      if (ativo(placar) && placar.lutaId === id) { retomar(id); return; }   // era esta luta: oferece o controle dela
+    }
+    erroCmd(e); atualizar();
+  }
 }
 async function retomar(id) {
   try {
-    if (!souControlador() && !confirm("Outro dispositivo está controlando esta luta.\nAssumir o controle aqui?")) return;
-    if (!souControlador()) await PlacarStore.assumir(areaId, sessaoId);
-    modo = "controle"; atualizar();
+    await ressincronizar(true);              // estado atual do servidor, sem criar nada novo
+    if (!placar || !(ativo(placar) || placar.estado === "finalizando")) { alert("Esta luta não está mais ativa no placar."); return; }
+    if (!souControlador()) {
+      if (!confirm("Outro dispositivo está controlando esta luta.\nAssumir o controle aqui?")) return;
+      await PlacarStore.assumir(areaId, sessaoId);
+      await ressincronizar(true);
+    }
+    ultHtmlCtl = ""; modo = "controle"; atualizar();
   } catch (e) { erroCmd(e); }
 }
 async function resetarLuta() {
@@ -477,10 +525,15 @@ async function resetarLuta() {
 // ---------- tela de controle ----------
 async function cmd(tipo, args) {
   const k = tipo + JSON.stringify(args || {});
-  if (Date.now() - (ultimoClique[k] || 0) < 400) return;      // evita toque duplo
+  if (Date.now() - (ultimoClique[k] || 0) < 250) return;      // evita toque duplo
   ultimoClique[k] = Date.now();
   if (!online()) { alert("⚠️ Sem conexão. O comando NÃO foi enviado (o cronômetro continua correto)."); return; }
-  try { await PlacarStore.comando(areaId, sessaoId, tipo, args); } catch (e) { erroCmd(e); }
+  if (!placar || !souControlador()) return;
+  let sim;
+  try { sim = simular(placar, tipo, args, relogio.agora()); } catch (e) { erroCmd(e); return; }
+  placar = sim; atualizar();                                   // resposta imediata no painel
+  try { await PlacarStore.comando(areaId, sessaoId, tipo, args); vigiar(sim.versao); }
+  catch (e) { await ressincronizar(true); erroCmd(e); }        // volta ao estado real do servidor
 }
 function parseTempo(t) {
   t = String(t || "").trim().replace(",", ".");
@@ -509,14 +562,14 @@ function painel(lado, d) {
   const p = placar, nome = p[lado], x = d.pts[lado], pode = souControlador() && online() && p.estado !== "finalizando";
   const di = pode && p.iniciada ? "" : "disabled";
   const osaeOn = !!d.osaeLado;
+  const cel = (t, rot, cls) => `<div class="c-cel"><button ${cls ? `class="${cls}"` : ""} ${di} onclick="${t === "shido" ? `cmd('shido',{lado:'${lado}'})` : `cmd('ponto',{lado:'${lado}',tipo:'${t}'})`}">${rot}</button>
+      <button class="menos" ${pode && podeRemover(p, lado, t) ? "" : "disabled"} title="Remover um" onclick="cmd('remover',{lado:'${lado}',tipo:'${t}'})">−</button></div>`;
   return `<div class="c-painel ${lado}">
     <div class="c-nome"><span>${lado === "azul" ? "🔵" : "⚪"} ${escH(nome)}</span><span class="c-pts">${x.i}${x.w}${x.y}</span></div>
     <div class="c-grade">
-      <button ${di} onclick="cmd('ponto',{lado:'${lado}',tipo:'i'})">Ippon</button>
-      <button ${di} onclick="cmd('ponto',{lado:'${lado}',tipo:'w'})">Waza-ari</button>
-      <button ${di} onclick="cmd('ponto',{lado:'${lado}',tipo:'y'})">Yuko</button>
-      <button class="shido" ${di} onclick="cmd('shido',{lado:'${lado}'})">Shido ${p.shidos[lado]}/${REGRAS.shidoMax}</button>
-      <button class="osae" ${di || osaeOn ? "disabled" : ""} style="grid-column:span 2" onclick="cmd('osaeIniciar',{lado:'${lado}'})">Osaekomi</button>
+      ${cel("i", "Ippon")}${cel("w", "Waza-ari")}${cel("y", "Yuko")}
+      ${cel("shido", `Shido ${p.shidos[lado]}/${REGRAS.shidoMax}`, "shido")}
+      <button class="osae" ${di || osaeOn ? "disabled" : ""} style="grid-column:span 2;align-self:start" onclick="cmd('osaeIniciar',{lado:'${lado}'})">Osaekomi</button>
     </div></div>`;
 }
 
@@ -524,15 +577,15 @@ function renderControle() {
   const p = placar; if (!p) return;
   const d = derivar(p, relogio.agora()), meu = souControlador(), on = online();
   const pode = meu && on && p.estado !== "finalizando";
-  const rod = p.cron.rodando, temHist = Object.keys(p.hist || {}).length > 0;
-  $("telaControle").innerHTML = `
+  const rod = p.cron.rodando;
+  const html = `
     <div class="c-topo"><button class="c-voltar" onclick="voltar()">← Voltar</button>
       <div class="tit"><b>Área ${areaId}</b> · ${escH(p.categoria)}<br>${escH(p.rotulo)}</div></div>
     ${!on ? `<div class="c-aviso">Sem conexão — comandos desativados. O tempo segue correto.</div>` : ""}
     ${!meu ? `<div class="c-aviso">Outro dispositivo controla esta luta. <button style="margin-left:6px;padding:6px 10px" onclick="retomar(${p.lutaId})">Assumir controle</button></div>` : ""}
     ${p.estado === "finalizando" ? `<div class="c-aviso">Finalização pendente. <button style="margin-left:6px;padding:6px 10px" onclick="finalizarFluxo()">Concluir finalização</button></div>` : ""}
     ${painel("branco", d)}${painel("azul", d)}
-    <div class="c-tempo"><div class="t" id="cTempo">${fmtTempo(d.restMs)}</div><div class="o" id="cOsae"></div></div>
+    <div class="c-tempo"><div class="t" id="cTempo">&nbsp;</div><div class="o" id="cOsae"></div></div>
     <div class="c-linha">
       ${rod ? `<button class="stop" ${pode ? "" : "disabled"} onclick="cmd('pausar')">⏸ Pausar</button>`
             : `<button class="go" ${pode ? "" : "disabled"} onclick="cmd('iniciar')">▶ ${p.iniciada ? "Continuar" : "Iniciar"}</button>`}
@@ -546,10 +599,11 @@ function renderControle() {
       <button ${pode ? "" : "disabled"} onclick="duracao(0)">Outra</button>
     </div>
     <div class="c-linha">
-      <button class="perigo" ${pode && temHist ? "" : "disabled"} onclick="cmd('desfazer')">↶ Desfazer</button>
       <button class="fim" ${pode && p.iniciada ? "" : "disabled"} onclick="abrirFinalizar()">🏁 Finalizar luta</button>
       <button class="perigo" ${on ? "" : "disabled"} onclick="resetarLuta()">↺ Resetar</button>
     </div>`;
+  if (html !== ultHtmlCtl) { $("telaControle").innerHTML = html; ultHtmlCtl = html; }   // não troca os botões à toa (toques perdidos)
+  tickTempo();
 }
 
 // ---------- finalização (usa o fluxo oficial do motor) ----------
@@ -597,11 +651,16 @@ async function finalizarFluxo() {
 }
 
 // Relógio da tela (só exibição: o tempo é DERIVADO do estado do servidor) + marco automático do osaekomi + batimento
+function tickTempo() {
+  if (!placar) return;
+  const d = derivar(placar, relogio.agora());
+  const t = $("cTempo"); if (t) { const x = fmtTempo(d.restMs); if (t.textContent !== x) t.textContent = x; }
+  const o = $("cOsae"); if (o) { const x = d.osaeLado ? "Osaekomi " + (d.osaeLado === "azul" ? "🔵 " : "⚪ ") + Math.floor(d.osaeMs / 1000) + " s" : ""; if (o.textContent !== x) o.textContent = x; }
+}
 setInterval(() => {
   if (!placar || !(ativo(placar) || placar.estado === "finalizando")) return;
+  tickTempo();
   const d = derivar(placar, relogio.agora());
-  const t = $("cTempo"); if (t) t.textContent = fmtTempo(d.restMs);
-  const o = $("cOsae"); if (o) o.textContent = d.osaeLado ? "Osaekomi " + (d.osaeLado === "azul" ? "🔵 " : "⚪ ") + Math.floor(d.osaeMs / 1000) + " s" : "";
   if (!souControlador() || !navigator.onLine) return;
   if (osaeAtiva(placar) && d.osaeMs >= REGRAS.osae.ippon && !(autoOsae.n === placar.osaeN && Date.now() - autoOsae.t < 3000)) {
     autoOsae = { n: placar.osaeN, t: Date.now() };
