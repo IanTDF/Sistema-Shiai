@@ -46,15 +46,17 @@ function derivar(p, agora) {
   const c = p.cron, o = osaeAtiva(p), R = REGRAS.osae;
   let limite = agora, osaeMs = 0;
   if (o) {
-    const dec = agora - o.inicioEm;
+    const dec = Math.max(0, agora - o.inicioEm);
     osaeMs = Math.max(0, Math.min(dec, R.ippon));
     if (dec >= R.ippon) limite = Math.min(agora, o.inicioEm + R.ippon);   // ippon por osaekomi congela o relógio
   }
-  let rest = c.inicioEm == null ? c.baseMs : c.baseMs - ((c.rodando ? limite : c.pausadoEm) - c.inicioEm);
+  // tempo decorrido nunca é negativo (relógio local atrasado não pode mostrar mais que o tempo gravado)
+  let rest = c.inicioEm == null ? c.baseMs : c.baseMs - Math.max(0, (c.rodando ? limite : c.pausadoEm) - c.inicioEm);
   rest = Math.max(0, rest);
 
   const pts = { azul: { ...p.pontos.azul }, branco: { ...p.pontos.branco } };
   Object.values(p.osae || {}).forEach(h => {
+    if (h.anulado) return;
     const d = (h.fimEm == null ? agora : h.fimEm) - h.inicioEm;
     const k = d >= R.ippon ? "i" : d >= R.waza ? "w" : d >= R.yuko ? "y" : null;
     if (k) pts[h.lado][k] += 1;
@@ -88,14 +90,19 @@ function fmtTempo(ms) { const s = Math.ceil(ms / 1000); return Math.floor(s / 60
 
 // ---------- comandos (puros: alteram p; gravação é feita em _tx) ----------
 function _pick(p, cs) { const o = {}; cs.forEach(c => { o[c] = _clone(p[c] === undefined ? null : p[c]); }); return o; }
-function _mut(p, tipo, campos, fn) {
-  const antes = _pick(p, campos);
-  fn();
-  p.seq = (p.seq || 0) + 1;
-  p.hist = p.hist || {};
-  p.hist[p.seq] = { tipo, antes };
-  const ks = Object.keys(p.hist).map(Number).sort((a, b) => a - b);
-  while (ks.length > 15) delete p.hist[ks.shift()];
+function _mut(p, tipo, campos, fn) { fn(); }   // sem histórico: cada comando altera só o que é seu
+function _marcoHold(h) {
+  const d = h.fimEm - h.inicioEm, R = REGRAS.osae;
+  return d >= R.ippon ? "i" : d >= R.waza ? "w" : d >= R.yuko ? "y" : null;
+}
+function _holdRemovivel(p, lado, tipo) {
+  const hs = Object.keys(p.osae || {}).map(Number).sort((a, b) => b - a).map(k => p.osae[k]);
+  return hs.find(h => h.lado === lado && h.fimEm != null && !h.anulado && _marcoHold(h) === tipo) || null;
+}
+// o botão "−" só fica ativo se existe algo a remover
+function podeRemover(p, lado, tipo) {
+  if (tipo === "shido") return (p.shidos[lado] || 0) > 0;
+  return p.pontos[lado][tipo] > 0 || !!_holdRemovivel(p, lado, tipo);
 }
 function _fecharOsae(p) { const o = osaeAtiva(p); if (o) o.fimEm = AGORA; }
 function _parar(p) { if (p.cron.rodando) { p.cron.rodando = false; p.cron.pausadoEm = AGORA; } _fecharOsae(p); }
@@ -134,7 +141,7 @@ const CMD = {
       Object.assign(p.cron, { baseMs: ms, inicioEm: null, pausadoEm: null, rodando: false });
     });
   },
-  duracao(p, { ms }) {                           // não entra no "desfazer"
+  duracao(p, { ms }) {                           
     if (!(ms >= 10000 && ms <= 3600000)) throw _erro("TEMPO_INVALIDO", "Duração inválida.");
     p.cron.duracaoMs = ms;
     if (!p.iniciada) p.cron.baseMs = ms;
@@ -154,14 +161,31 @@ const CMD = {
       } else h.fimEm = AGORA;
     });
   },
-  desfazer(p) {
-    const ks = Object.keys(p.hist || {}).map(Number).sort((a, b) => a - b);
-    if (!ks.length) throw _erro("NADA_A_DESFAZER", "Nada para desfazer.");
-    const k = ks.pop();
-    Object.assign(p, _clone(p.hist[k].antes));
-    delete p.hist[k];
+  // Remoção individual: tira UMA ocorrência. Não mexe em cronômetro nem em outros comandos.
+  remover(p, { lado, tipo }) {
+    if (tipo === "shido") { if (p.shidos[lado] > 0) p.shidos[lado]--; return; }
+    if (p.pontos[lado][tipo] > 0) { p.pontos[lado][tipo]--; return; }
+    const h = _holdRemovivel(p, lado, tipo);       // ponto vindo de osaekomi já encerrado
+    if (h) h.anulado = true;
   }
 };
+
+function resolverAgora(v, t) {
+  if (v === AGORA) return t;
+  if (Array.isArray(v)) return v.map(x => resolverAgora(x, t));
+  if (v && typeof v === "object") { const o = {}; for (const k in v) o[k] = resolverAgora(v[k], t); return o; }
+  return v;
+}
+// Aplica o comando localmente (mesma regra do servidor) para o painel responder na hora.
+// O estado oficial continua sendo o que o servidor grava e devolve.
+function simular(p, tipo, args, agoraMs) {
+  if (!CMD[tipo]) throw _erro("CMD", "Comando desconhecido.");
+  const q = _clone(p);
+  CMD[tipo](q, args || {});
+  const r = resolverAgora(q, agoraMs);
+  r.versao = (p.versao || 0) + 1;
+  return r;
+}
 
 // ---------- acesso ao Firestore ----------
 function _ref(areaId) { return db.collection("placares").doc(String(areaId)); }
@@ -214,16 +238,23 @@ const PlacarStore = {
         azul: luta.atletaA, branco: luta.atletaB, categoria: cat.exists ? cat.data().nome : "", rotulo: rotuloLuta(luta),
         pontos: { azul: { i: 0, w: 0, y: 0 }, branco: { i: 0, w: 0, y: 0 } }, shidos: { azul: 0, branco: 0 },
         cron: { duracaoMs: d, baseMs: d, inicioEm: null, pausadoEm: null, rodando: false },
-        osae: {}, osaeN: 0, hist: {}, seq: 0, cmds: [], versao: ((atual && atual.versao) || 0) + 1,
+        osae: {}, osaeN: 0, cmds: [], versao: ((atual && atual.versao) || 0) + 1,
         resultado: null, finalizadoEm: null, controleSessaoId: sessaoId, controleEm: AGORA, atualizadoEm: AGORA, relogioEm: AGORA
       };
       tx.set(_ref(areaId), _paraDoc(p));
+      return resolverAgora(p, Date.now());     // o painel abre já com o estado criado (sem esperar o listener)
     });
   },
 
   comando(areaId, sessaoId, tipo, args, cmdId) {
     if (!CMD[tipo]) throw _erro("CMD", "Comando desconhecido.");
     return _tx(areaId, sessaoId, p => CMD[tipo](p, args || {}), { cmdId: cmdId || novoId() });
+  },
+
+  // Leitura direta do servidor (ressincronização / retomada com estado garantidamente atual)
+  async lerServidor(areaId) {
+    const s = await _ref(areaId).get({ source: "server" });
+    return s.exists ? _lerDoc(s.data({ serverTimestamps: "estimate" })) : null;
   },
 
   // Assume o controle (ex.: celular do mesário morreu). Sempre com confirmação na tela.
@@ -273,4 +304,4 @@ function criarRelogio() {
   };
 }
 
-if (typeof module !== "undefined") module.exports = { REGRAS, AGORA, derivar, CMD, osaeAtiva, tipoVitoriaMotor, sugerirVencedor, fmtTempo, _mut };
+if (typeof module !== "undefined") module.exports = { REGRAS, AGORA, derivar, CMD, osaeAtiva, tipoVitoriaMotor, sugerirVencedor, fmtTempo, simular, podeRemover };
