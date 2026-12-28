@@ -126,6 +126,20 @@
     inset: 0;
     z-index: 10;
     display: none;
+    pointer-events: none;
+  }
+  #ippon .ippon-painel {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 120vw;
+    clip-path: polygon(0 0, 100% 0, 91.6667% 100%, -8.3333% 100%);
+    transform-origin: top left;
+  }
+  #ippon .ippon-interior {
+    position: absolute;
+    inset: 0 auto 0 0;
+    display: flex;
+    width: 100vw;
     align-items: center;
     justify-content: center;
     flex-direction: column;
@@ -140,31 +154,40 @@
     letter-spacing: -.085em;
     line-height: 1;
     text-shadow: 0 1vh 3vh #0008;
-    clip-path: polygon(0 0, 120% 0, 110% 100%, 0 100%);
+    transform-origin: top left;
   }
-  #ippon.ippon-visivel { clip-path: polygon(0 0, 120% 0, 110% 100%, 0 100%); }
-  #ippon.ippon-entrando { animation: ippon-entrada .32s cubic-bezier(.16, .8, .25, 1) both; }
-  #ippon.ippon-saindo { animation: ippon-saida .32s cubic-bezier(.16, .8, .25, 1) both; }
+  #ippon.ippon-entrando .ippon-painel { animation: ippon-entrada .32s cubic-bezier(.16, .8, .25, 1) both; }
+  #ippon.ippon-entrando .ippon-interior { animation: ippon-interior-entrada .32s cubic-bezier(.16, .8, .25, 1) both; }
+  #ippon.ippon-saindo .ippon-painel { animation: ippon-saida .32s cubic-bezier(.16, .8, .25, 1) both; }
+  #ippon.ippon-saindo .ippon-interior { animation: ippon-interior-saida .32s cubic-bezier(.16, .8, .25, 1) both; }
   #ippon .ippon-atleta { max-width: 88vw; font-size: clamp(24px, 6vh, 72px); font-style: normal; font-weight: 800; letter-spacing: .04em; line-height: 1.1; overflow-wrap: anywhere; text-align: center; text-shadow: 0 .3vh 1vh #0008; text-transform: uppercase; }
-  #ipponLuz { position: fixed; top: -15vh; bottom: -15vh; left: -25vw; z-index: 11; display: none; width: 18vw; transform: skewX(-8deg); background: linear-gradient(90deg, rgba(255, 255, 255, .08), rgba(255, 250, 230, .28) 55%, rgba(255, 255, 255, .9) 90%, #fff); filter: blur(.5vh) drop-shadow(0 0 3vh rgba(255, 255, 255, .9)); opacity: 0; pointer-events: none; }
+  #ipponLuz { position: fixed; top: -15vh; bottom: -15vh; left: 0; z-index: 11; display: none; width: 18vw; transform: translateX(-25vw) skewX(-8deg); background: linear-gradient(90deg, rgba(255, 255, 255, .08), rgba(255, 250, 230, .28) 55%, rgba(255, 255, 255, .9) 90%, #fff); filter: blur(.25vh) drop-shadow(0 0 1.5vh rgba(255, 255, 255, .8)); opacity: 0; pointer-events: none; }
   #ipponLuz.ippon-luz-entrando { display: block; animation: ippon-luz-entrada .32s cubic-bezier(.16, .8, .25, 1) both; }
   #ipponLuz.ippon-luz-saindo { display: block; animation: ippon-luz-saida .32s cubic-bezier(.16, .8, .25, 1) both; }
   @keyframes ippon-entrada {
-    from { clip-path: polygon(0 0, 0 0, -10% 100%, 0 100%); }
-    to { clip-path: polygon(0 0, 120% 0, 110% 100%, 0 100%); }
+    from { transform: translateX(-120vw); }
+    to { transform: translateX(0); }
   }
   @keyframes ippon-saida {
-    from { clip-path: polygon(0 0, 120% 0, 110% 100%, 0 100%); }
-    to { clip-path: polygon(120% 0, 120% 0, 110% 100%, 110% 100%); }
+    from { transform: translateX(0); }
+    to { transform: translateX(120vw); }
+  }
+  @keyframes ippon-interior-entrada {
+    from { transform: translateX(120vw); }
+    to { transform: translateX(0); }
+  }
+  @keyframes ippon-interior-saida {
+    from { transform: translateX(0); }
+    to { transform: translateX(-120vw); }
   }
   @keyframes ippon-luz-entrada {
-    0% { left: -25vw; opacity: 0; }
+    0% { transform: translateX(-25vw) skewX(-8deg); opacity: 0; }
     14% { opacity: 1; }
-    100% { left: 95vw; opacity: .85; }
+    100% { transform: translateX(95vw) skewX(-8deg); opacity: .85; }
   }
   @keyframes ippon-luz-saida {
-    0% { left: -15vw; opacity: .95; }
-    100% { left: 105vw; opacity: 0; }
+    0% { transform: translateX(-15vw) skewX(-8deg); opacity: .95; }
+    100% { transform: translateX(105vw) skewX(-8deg); opacity: 0; }
   }
   #espera {
     position: fixed;
@@ -238,7 +261,7 @@
     </div>
   </footer>
 </main>
-<div id="ippon"><div class="ippon-titulo">IPPON</div><div class="ippon-atleta" id="ipponAtleta"></div></div>
+<div id="ippon"><div class="ippon-painel"><div class="ippon-interior"><div class="ippon-titulo">IPPON</div><div class="ippon-atleta" id="ipponAtleta"></div></div></div></div>
 <div id="ipponLuz" aria-hidden="true"></div>
 <div id="espera"><div class="espera-centro"><div class="logo">SHIAI</div><div class="divisor-espera"></div><div class="sub espera-area" id="esperaArea">Área 01</div></div><div class="sub espera-aguardando">Aguardando próxima luta</div></div>
 <div id="semcon">Sem conexão — o tempo segue correto, placar pode estar desatualizado</div>
@@ -255,6 +278,16 @@ const relogio = criarRelogio();
 let P = null, ipponMostrado = null, ipponAte = 0, semCon = false;
 const TEMPO_RESULTADO = 20000;
 const TEMPO_IPPON = 3500, DURACAO_ANIM_IPPON = 320;
+let ipponEntradaTimer = null, ipponSaidaTimer = null, ipponFimTimer = null;
+
+function limparTimersIppon() {
+  clearTimeout(ipponEntradaTimer);
+  clearTimeout(ipponSaidaTimer);
+  clearTimeout(ipponFimTimer);
+  ipponEntradaTimer = null;
+  ipponSaidaTimer = null;
+  ipponFimTimer = null;
+}
 
 PlacarStore.escutar(area, (p, snap) => {
   relogio.observar(snap);
@@ -286,6 +319,7 @@ function desenhar() {
   S("esperaArea", "textContent", "Área " + String(area).padStart(2, "0"));
   if (!ativo) {
     ipponMostrado = null;
+    limparTimersIppon();
     S("ippon", "cls", ""); S("ippon", "dsp", "none");
     S("ipponLuz", "cls", ""); S("ipponLuz", "dsp", "none");
     return;
@@ -322,13 +356,23 @@ function desenhar() {
 
   const chave = p.lutaId + ":" + d.ippon;
   if (d.ippon && ipponMostrado !== chave) {
-    ipponMostrado = chave; ipponAte = Date.now() + TEMPO_IPPON;
-    S("ipponAtleta", "textContent", d.ippon === "azul" ? p.azul : p.branco);
-    S("ippon", "cls", "ippon-entrando");
-    S("ipponLuz", "cls", "ippon-luz-entrando"); S("ipponLuz", "dsp", "block");
-    S("ippon", "dsp", "flex");
+    limparTimersIppon();
+    ipponMostrado = chave;
+    if (!mostrarResultado) {
+      ipponAte = Date.now() + TEMPO_IPPON;
+      S("ipponAtleta", "textContent", d.ippon === "azul" ? p.azul : p.branco);
+      S("ippon", "cls", "ippon-entrando");
+      S("ipponLuz", "cls", "ippon-luz-entrando"); S("ipponLuz", "dsp", "block");
+      S("ippon", "dsp", "flex");
+      ipponEntradaTimer = setTimeout(desenhar, DURACAO_ANIM_IPPON);
+      ipponSaidaTimer = setTimeout(desenhar, TEMPO_IPPON - DURACAO_ANIM_IPPON);
+      ipponFimTimer = setTimeout(desenhar, TEMPO_IPPON);
+    }
   }
-  if (!d.ippon) ipponMostrado = null;
+  if (!d.ippon) {
+    ipponMostrado = null;
+    limparTimersIppon();
+  }
   const restanteIppon = ipponAte - Date.now();
   if (d.ippon && !mostrarResultado && restanteIppon > 0) {
     if (restanteIppon <= DURACAO_ANIM_IPPON) {
@@ -342,6 +386,7 @@ function desenhar() {
   } else {
     S("ippon", "cls", ""); S("ippon", "dsp", "none");
     S("ipponLuz", "cls", ""); S("ipponLuz", "dsp", "none");
+    if (mostrarResultado || restanteIppon <= 0) limparTimersIppon();
   }
 }
 setInterval(desenhar, 100);   // só redesenha: o tempo é DERIVADO do estado do servidor
