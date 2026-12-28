@@ -4,57 +4,243 @@
 <meta charset="utf-8">
 <title>Placar SHIAI</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&display=swap">
 <style>
-  :root { --verde:#1c7a3f; --marinho:#0f2a4d; --azul:#1565c0; --laranja:#f2a100; }
+  :root {
+    color-scheme: dark;
+    font-family: "Segoe UI", Arial, sans-serif;
+    color: #f4f7ff;
+    background: #080e19;
+    --muted: #9cacc3;
+    --line: #28374e;
+    --accent: #71d9bd;
+    --osae-laranja: #ff9f36;
+    --osae-laranja-claro: #ffd08a;
+    --timer-size: 7.32cqw;
+  }
   * { box-sizing: border-box; }
-  html, body { margin:0; height:100%; background:#14532d; overflow:hidden; cursor:none;
-    font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif; color:#fff; }
-  #app { position:fixed; inset:0; display:grid; grid-template-rows: 1fr 1fr 0.9fr; gap:1.2vh; padding:1.5vh 1.5vw;
-    background: radial-gradient(circle at 30% 20%, #2f9e57 0, #14532d 80%); }
-  .linha { position:relative; display:flex; align-items:center; padding:0 2.5vw; border-radius:2vh; overflow:hidden; }
-  .branco { background:#eef1fa; color:var(--marinho); }
-  .azul   { background:linear-gradient(#1e7ae0,#0f56b3); color:#fff; }
-  .linha.segura::before { content:""; position:absolute; right:0; top:0; bottom:0; width:48%; background:var(--laranja); opacity:.9; }
-  .nome { position:relative; flex:1; font-size:min(9vh,5.5vw); font-weight:800; text-transform:uppercase; white-space:nowrap;
-    overflow:hidden; text-overflow:ellipsis; }
-  .cartoes { position:relative; display:flex; gap:.6vw; margin-right:2vw; }
-  .cartao { width:3.4vh; height:5vh; border-radius:.6vh; background:#ffd400; border:.4vh solid #222; }
-  .cartao.vermelho { background:#e53935; }
-  .pontos { position:relative; font-size:min(22vh,13vw); font-weight:800; font-variant-numeric:tabular-nums; letter-spacing:.02em;
-    -webkit-text-stroke:.3vh rgba(255,255,255,.7); }
-  .branco .pontos { -webkit-text-stroke:.3vh rgba(15,42,77,.35); }
-  .linha.venc::after { content:"✔ VENCEDOR"; position:absolute; left:2.5vw; bottom:1vh; font-size:3.4vh; font-weight:800;
-    background:#fff; color:#0a6a2c; padding:.2vh 1vw; border-radius:1vh; }
-  .rodape { display:flex; align-items:center; justify-content:center; gap:3vw; border-radius:2vh; background:linear-gradient(#2c3560,#161b36);
-    border:.5vh solid #fff; position:relative; }
-  .tempo { font-size:min(26vh,16vw); font-weight:800; font-variant-numeric:tabular-nums; color:#7ddc6f; line-height:1; }
-  .tempo.parado { color:#ffe066; } .tempo.fim { color:#ff4d3d; }
-  .osae { display:none; position:absolute; right:1.5vw; top:1.2vh; bottom:1.2vh; width:15vw; border-radius:1.4vh; align-items:center;
-    justify-content:center; font-size:min(16vh,9vw); font-weight:800; }
-  .osae.on { display:flex; } .osae.b { background:#eef1fa; color:#1565c0; } .osae.a { background:#1565c0; color:#fff; border:.4vh solid #fff; }
-  .info { position:absolute; left:1.5vw; bottom:.8vh; font-size:2.6vh; opacity:.85; text-transform:uppercase; }
-  .aviso { position:absolute; left:50%; transform:translateX(-50%); top:.6vh; font-size:3vh; font-weight:800; color:#fff;
-    background:#c62828; padding:.2vh 1.4vw; border-radius:1vh; display:none; z-index:5; }
-  #ippon { position:fixed; inset:0; display:none; align-items:center; justify-content:center; z-index:10; font-size:30vh; font-weight:800;
-    letter-spacing:.04em; background:radial-gradient(circle,#ff8a1f,#8e1b0e); color:#fff; text-shadow:0 1vh 3vh rgba(0,0,0,.5); }
-  #espera { position:fixed; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center; z-index:8; text-align:center;
-    background:radial-gradient(circle at 50% 35%, #174a85 0, var(--marinho) 75%); }
-  #espera .marca { font-size:min(30vh,20vw); font-weight:800; letter-spacing:.12em; }
-  #espera .marca span { color:#4cd07d; }
-  #espera .sub { font-size:min(6vh,4vw); opacity:.85; letter-spacing:.2em; text-transform:uppercase; }
-  #espera .faixa { width:40vw; height:1vh; margin:2vh 0 3vh; border-radius:1vh; background:linear-gradient(90deg,#fff,#1c7a3f); }
-  #semcon { position:fixed; right:1vw; bottom:1vh; z-index:20; font-size:2.4vh; background:#c62828; padding:.3vh 1vw; border-radius:1vh; display:none; }
+  html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; cursor: none; }
+  #app {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    grid-template-rows: 11% minmax(0, 1fr) 25%;
+    gap: 2%;
+    padding: 2.2% 3% 2.6%;
+    container-type: inline-size;
+    background:
+      repeating-linear-gradient(120deg, transparent 0 55px, #9bb6df09 55px 56px),
+      radial-gradient(ellipse at 95% 0%, #203955 0%, #101c2e 48%, #0b1422 100%);
+  }
+  .cabecalho, .marca, .status, .atleta, .identidade, .pontuacoes, .rodape, .rotulo-relogio {
+    display: flex;
+    align-items: center;
+  }
+  .cabecalho {
+    justify-content: space-between;
+    min-width: 0;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 1%;
+  }
+  .marca { gap: 1.4cqw; }
+  .logo { font-size: 3.3cqw; font-weight: 900; font-style: italic; letter-spacing: -.085em; line-height: 1; }
+  .divisor { width: 1px; height: 2.7cqw; background: #40516b; }
+  .area { color: #c3d2e6; font-size: 1.45cqw; font-weight: 700; letter-spacing: .14em; }
+  .status { gap: .7cqw; color: #c5d5e7; font-size: 1.15cqw; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+  .status-ponto { width: .8cqw; aspect-ratio: 1; border-radius: 50%; background: var(--accent); box-shadow: 0 0 1cqw #71d9bd77; }
+  .lutas { display: grid; grid-template-rows: 1fr 1fr; gap: 2.7%; min-height: 0; }
+  .atleta {
+    position: relative;
+    isolation: isolate;
+    gap: 1.5cqw;
+    min-width: 0;
+    overflow: hidden;
+    padding: 1.3cqw 1.7cqw 1.3cqw 2.2cqw;
+    border: 1px solid #ffffff44;
+    border-radius: 1.1cqw;
+    box-shadow: 0 4px 10px #0003;
+  }
+  .atleta::before { content: ""; position: absolute; z-index: 2; inset: 0 auto 0 0; width: .65cqw; background: var(--faixa); }
+  .branco { --faixa: #aab8cf; background: linear-gradient(110deg, #fbfcff, #dbe3f1); color: #101e35; }
+  .azul { --faixa: #78baff; background: linear-gradient(110deg, #125ab6, #12458f); color: #fff; }
+  .azul::after {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    right: 0;
+    width: 32%;
+    height: 100%;
+    background: linear-gradient(125deg, transparent, #ffffff0c);
+    pointer-events: none;
+  }
+  .osae-progresso { position: absolute; z-index: 0; inset: 0; overflow: hidden; border-radius: inherit; opacity: 0; pointer-events: none; transition: opacity .12s ease; }
+  .osae-progresso .preenchimento { position: absolute; inset: 0; transform: scaleX(0); transform-origin: left center; background: linear-gradient(90deg, rgba(255, 159, 54, .95), rgba(255, 184, 91, .98)); transition: transform .1s linear; will-change: transform; }
+  .atleta.osae-ativo .osae-progresso { opacity: 1; }
+  .identidade { position: relative; z-index: 3; isolation: isolate; flex: 1; min-width: 0; display: block; }
+  .nome-linha { display: flex; align-items: center; gap: 1cqw; min-width: 0; }
+  .nome { flex: 1; min-width: 0; overflow: hidden; font-size: clamp(24px, 5.4cqw, 115.2px); font-weight: 800; letter-spacing: -.045em; line-height: 1.08; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+  .azul.osae-ativo .nome { text-shadow: 0 1px 2px #07152d; }
+  .shidos { display: flex; align-items: center; gap: .54cqw; margin-top: .85cqw; font-size: 1.2cqw; font-weight: 700; letter-spacing: .08em; opacity: .9; }
+  .cartoes { display: flex; align-items: center; gap: .54cqw; }
+  .cartao { display: inline-block; width: 2.07cqw; height: 2.93cqw; border: 1px solid #74829a; border-radius: 4px; background: #0000000a; }
+  .cartao.ativo { background: #ffd44d; border-color: #c69410; }
+  .azul .cartao:not(.ativo) { border-color: #ffffff6b; }
+  .cartao.vermelho { background: #e53935; border-color: #a51e1b; }
+  .pontuacoes { align-self: stretch; gap: .6cqw; position: relative; z-index: 3; }
+  .ponto {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    align-self: stretch;
+    width: 6.4cqw;
+    border: 1px solid #16274323;
+    border-radius: .7cqw;
+    background: #17294412;
+  }
+  .azul .ponto { border-color: #ffffff26; background: #091d4733; }
+  .ponto strong { font-size: clamp(33.6px, 6.96cqw, 134.4px); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+  .ponto small { margin-top: .35cqw; font-size: 1cqw; font-weight: 800; letter-spacing: .06em; opacity: .8; }
+  .vencedor { display: none; flex-shrink: 0; padding: .4cqw .75cqw; border-radius: .35cqw; background: #ffd65a; color: #382800; font-size: 1.05cqw; font-weight: 900; letter-spacing: .1em; }
+  .atleta.venc { box-shadow: inset 0 0 0 .3cqw #ffd65a, 0 4px 10px #0003; }
+  .rodape { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(21cqw, auto) minmax(0, 1fr); gap: 1.5cqw; min-height: 0; padding: 1.1cqw 1.7cqw; border: 1px solid #30415c; border-radius: 1.1cqw; background: #152238; }
+  .luta-info { min-width: 0; }
+  .sobretitulo { color: #9fb1cc; font-size: 1.26cqw; font-weight: 700; letter-spacing: .15em; text-transform: uppercase; }
+  .categoria { overflow: hidden; margin-top: .3cqw; font-size: 2.583cqw; font-weight: 700; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+  .rotulo-luta { margin-top: .4cqw; }
+  .relogio { grid-column: 2; padding: 0 1.1cqw; border-right: 1px solid var(--line); border-left: 1px solid var(--line); text-align: center; }
+  .rotulo-relogio { justify-content: center; gap: .55cqw; color: var(--accent); font-size: 1cqw; font-weight: 800; letter-spacing: .15em; }
+  .relogio-ponto { width: .65cqw; aspect-ratio: 1; border-radius: 50%; background: currentColor; }
+  .tempo { font-size: var(--timer-size); font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.055em; line-height: 1.02; }
+  .tempo.parado { color: #ffe066; }
+  .tempo.fim { color: #ff4d3d; }
+  .osae { grid-column: 3; display: none; min-width: 17cqw; justify-self: end; justify-content: flex-end; }
+  .osae.on { display: flex; }
+  .osae-caixa { padding: .52cqw 1.3cqw; border: 1px solid var(--osae-laranja); border-radius: .91cqw; background: #663b16; color: var(--osae-laranja-claro); text-align: center; box-shadow: 0 0 1cqw #ff9f3644; }
+  .osae-caixa small { font-size: 1.17cqw; font-weight: 800; letter-spacing: .08em; }
+  .osae-caixa strong { display: block; transform: translateY(-.52cqw); font-family: inherit; font-size: var(--timer-size); font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.055em; line-height: 1.02; }
+  .aviso { display: none; align-items: center; padding: .2cqw .65cqw; border-radius: .45cqw; background: #c62828; color: #fff; font-size: 2.3cqw; font-weight: 800; line-height: 1.1; white-space: nowrap; }
+  .atleta.venc .vencedor { display: inline-flex; }
+  #ippon {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 1.5vh;
+    background:
+      repeating-linear-gradient(120deg, transparent 0 55px, rgba(255, 255, 255, .1) 55px 56px),
+      radial-gradient(ellipse at 50% 35%, var(--osae-laranja-claro) 0%, #ffb85b 22%, var(--osae-laranja) 52%, #c96b20 82%, #8e3b11 100%);
+    color: #fff;
+    font-size: 30vh;
+    font-weight: 900;
+    font-style: italic;
+    letter-spacing: -.085em;
+    line-height: 1;
+    text-shadow: 0 1vh 3vh #0008;
+    clip-path: polygon(0 0, 120% 0, 110% 100%, 0 100%);
+  }
+  #ippon.ippon-visivel { clip-path: polygon(0 0, 120% 0, 110% 100%, 0 100%); }
+  #ippon.ippon-entrando { animation: ippon-entrada .32s cubic-bezier(.16, .8, .25, 1) both; }
+  #ippon.ippon-saindo { animation: ippon-saida .32s cubic-bezier(.16, .8, .25, 1) both; }
+  #ippon .ippon-atleta { max-width: 88vw; font-size: clamp(24px, 6vh, 72px); font-style: normal; font-weight: 800; letter-spacing: .04em; line-height: 1.1; overflow-wrap: anywhere; text-align: center; text-shadow: 0 .3vh 1vh #0008; text-transform: uppercase; }
+  #ipponLuz { position: fixed; top: -15vh; bottom: -15vh; left: -25vw; z-index: 11; display: none; width: 18vw; transform: skewX(-8deg); background: linear-gradient(90deg, rgba(255, 255, 255, .08), rgba(255, 250, 230, .28) 55%, rgba(255, 255, 255, .9) 90%, #fff); filter: blur(.5vh) drop-shadow(0 0 3vh rgba(255, 255, 255, .9)); opacity: 0; pointer-events: none; }
+  #ipponLuz.ippon-luz-entrando { display: block; animation: ippon-luz-entrada .32s cubic-bezier(.16, .8, .25, 1) both; }
+  #ipponLuz.ippon-luz-saindo { display: block; animation: ippon-luz-saida .32s cubic-bezier(.16, .8, .25, 1) both; }
+  @keyframes ippon-entrada {
+    from { clip-path: polygon(0 0, 0 0, -10% 100%, 0 100%); }
+    to { clip-path: polygon(0 0, 120% 0, 110% 100%, 0 100%); }
+  }
+  @keyframes ippon-saida {
+    from { clip-path: polygon(0 0, 120% 0, 110% 100%, 0 100%); }
+    to { clip-path: polygon(120% 0, 120% 0, 110% 100%, 110% 100%); }
+  }
+  @keyframes ippon-luz-entrada {
+    0% { left: -25vw; opacity: 0; }
+    14% { opacity: 1; }
+    100% { left: 95vw; opacity: .85; }
+  }
+  @keyframes ippon-luz-saida {
+    0% { left: -15vw; opacity: .95; }
+    100% { left: 105vw; opacity: 0; }
+  }
+  #espera {
+    position: fixed;
+    inset: 0;
+    z-index: 8;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(ellipse at 50% 28%, #24486c, #0c1729 72%);
+    text-align: center;
+  }
+  #espera .espera-centro { display: flex; flex-direction: column; align-items: center; transform: scale(1.3); }
+  #espera .logo { font-size: min(12cqw, 24vh); }
+  #espera .divisor-espera { width: 30vw; height: 3px; margin: 1.5cqw; background: linear-gradient(90deg, transparent, var(--accent), transparent); }
+  #espera .sub { display: flex; flex-direction: column; gap: .35em; color: #c0d0e6; font-size: 2cqw; letter-spacing: .17em; text-transform: uppercase; }
+  #espera .espera-area { font-size: 1.452em; font-weight: 800; }
+  #espera .espera-aguardando { position: absolute; right: 0; bottom: 5vh; left: 0; }
+  #semcon { position: fixed; right: 1vw; bottom: 1vh; z-index: 20; display: none; padding: .3vh 1vw; border-radius: 1vh; background: #c62828; font-size: 2.4vh; }
+  @media (max-aspect-ratio: 4/3) {
+    #app { grid-template-rows: 11% minmax(0, 1fr) 25%; padding: 2vh 2vw; }
+    :root { --timer-size: min(7.32cqw, 14.4vh); }
+    .nome { font-size: min(5.4cqw, 9.6vh); }
+  }
 </style>
 </head>
 <body>
-<div id="app">
-  <div class="linha branco" id="lBranco"><div class="nome" id="nBranco"></div><div class="cartoes" id="cBranco"></div><div class="pontos" id="pBranco">000</div></div>
-  <div class="linha azul" id="lAzul"><div class="nome" id="nAzul"></div><div class="cartoes" id="cAzul"></div><div class="pontos" id="pAzul">000</div></div>
-  <div class="rodape"><div class="aviso" id="aviso"></div><div class="tempo" id="tempo">0:00</div><div class="osae" id="osae"></div><div class="info" id="info"></div></div>
-</div>
-<div id="ippon">IPPON</div>
-<div id="espera"><div class="marca">SHI<span>AI</span></div><div class="faixa"></div><div class="sub" id="esperaSub">Aguardando próxima luta</div></div>
+<main id="app" aria-label="Placar público SHIAI">
+  <header class="cabecalho">
+    <div class="marca"><div class="logo">SHI<span>AI</span></div><div class="divisor"></div><div class="area" id="area"></div></div>
+    <div class="status"><i class="status-ponto"></i><span id="status"></span></div>
+  </header>
+  <section class="lutas" aria-label="Atletas">
+    <div class="atleta branco" id="lBranco">
+      <div class="osae-progresso" aria-hidden="true"><div class="preenchimento" id="barraBranco"></div></div>
+      <div class="identidade">
+        <div class="nome-linha"><div class="nome" id="nBranco"></div><span class="vencedor">VENCEDOR</span></div>
+        <div class="shidos">SHIDO<div class="cartoes" id="cBranco"></div><span class="aviso" id="avisoBranco"></span></div>
+      </div>
+      <div class="pontuacoes" aria-label="Pontuação">
+        <div class="ponto"><strong id="pBrancoI">0</strong><small>IPPON</small></div>
+        <div class="ponto"><strong id="pBrancoW">0</strong><small>WAZA</small></div>
+        <div class="ponto"><strong id="pBrancoY">0</strong><small>YUKO</small></div>
+      </div>
+    </div>
+    <div class="atleta azul" id="lAzul">
+      <div class="osae-progresso" aria-hidden="true"><div class="preenchimento" id="barraAzul"></div></div>
+      <div class="identidade">
+        <div class="nome-linha"><div class="nome" id="nAzul"></div><span class="vencedor">VENCEDOR</span></div>
+        <div class="shidos">SHIDO<div class="cartoes" id="cAzul"></div><span class="aviso" id="avisoAzul"></span></div>
+      </div>
+      <div class="pontuacoes" aria-label="Pontuação">
+        <div class="ponto"><strong id="pAzulI">0</strong><small>IPPON</small></div>
+        <div class="ponto"><strong id="pAzulW">0</strong><small>WAZA</small></div>
+        <div class="ponto"><strong id="pAzulY">0</strong><small>YUKO</small></div>
+      </div>
+    </div>
+  </section>
+  <footer class="rodape">
+    <div class="luta-info">
+      <div class="sobretitulo">Categoria</div>
+      <div class="categoria" id="categoria"></div>
+      <div class="sobretitulo rotulo-luta" id="rotulo"></div>
+    </div>
+    <div class="relogio">
+      <div class="rotulo-relogio"><i class="relogio-ponto"></i><span id="rotuloTempo">Tempo de luta</span></div>
+      <div class="tempo" id="tempo">0:00</div>
+    </div>
+    <div class="osae" id="osae">
+      <div class="osae-caixa"><small id="osaeLado"></small><strong id="osaeTempo"></strong></div>
+    </div>
+  </footer>
+</main>
+<div id="ippon"><div class="ippon-titulo">IPPON</div><div class="ippon-atleta" id="ipponAtleta"></div></div>
+<div id="ipponLuz" aria-hidden="true"></div>
+<div id="espera"><div class="espera-centro"><div class="logo">SHIAI</div><div class="divisor-espera"></div><div class="sub espera-area" id="esperaArea">Área 01</div></div><div class="sub espera-aguardando">Aguardando próxima luta</div></div>
 <div id="semcon">Sem conexão — o tempo segue correto, placar pode estar desatualizado</div>
 
 <!-- Tela pública: só carrega firebase-app + firestore (sem login, somente leitura) -->
@@ -68,6 +254,7 @@ const $ = id => document.getElementById(id);
 const relogio = criarRelogio();
 let P = null, ipponMostrado = null, ipponAte = 0, semCon = false;
 const TEMPO_RESULTADO = 20000;
+const TEMPO_IPPON = 3500, DURACAO_ANIM_IPPON = 320;
 
 PlacarStore.escutar(area, (p, snap) => {
   relogio.observar(snap);
@@ -79,45 +266,83 @@ window.addEventListener("offline", () => { $("semcon").style.display = "block"; 
 window.addEventListener("online", () => { $("semcon").style.display = semCon ? "block" : "none"; });
 
 function cartoes(n) {
-  if (n >= REGRAS.shidoMax) return '<div class="cartao vermelho"></div>';
-  return '<div class="cartao"></div>'.repeat(n);
+  const quantidade = Number(n) || 0;
+  return Array.from({ length: REGRAS.shidoMax }, (_, i) => {
+    const ativo = i < quantidade;
+    const vermelho = ativo && i === REGRAS.shidoMax - 1;
+    return '<i class="cartao' + (ativo ? " ativo" : "") + (vermelho ? " vermelho" : "") + '"></i>';
+  }).join("");
 }
-const dig = x => "" + x.i + x.w + x.y;
-
 const _c = {};
-function S(id, prop, v) { if (_c[id + prop] === v) return; _c[id + prop] = v; const e = $(id); if (prop === "cls") e.className = v; else if (prop === "dsp") e.style.display = v; else e[prop] = v; }
+function S(id, prop, v) { if (_c[id + prop] === v) return; _c[id + prop] = v; const e = $(id); if (prop === "cls") e.className = v; else if (prop === "dsp") e.style.display = v; else if (prop === "transform") e.style.transform = v; else e[prop] = v; }
 
 function desenhar() {
   const agora = relogio.agora();
   const p = P;
   const mostrarResultado = p && (p.estado === "finalizando" || (p.estado === "finalizada" && agora - (p.finalizadoEm || agora) < TEMPO_RESULTADO));
   const ativo = p && (["selecionada", "emAndamento"].includes(p.estado) || mostrarResultado);
+  S("area", "textContent", "ÁREA " + String(area).padStart(2, "0"));
   S("espera", "dsp", ativo ? "none" : "flex");
-  S("esperaSub", "textContent", "Área " + area + " · Aguardando próxima luta");
-  if (!ativo) { ipponMostrado = null; S("ippon", "dsp", "none"); return; }
+  S("esperaArea", "textContent", "Área " + String(area).padStart(2, "0"));
+  if (!ativo) {
+    ipponMostrado = null;
+    S("ippon", "cls", ""); S("ippon", "dsp", "none");
+    S("ipponLuz", "cls", ""); S("ipponLuz", "dsp", "none");
+    return;
+  }
 
   const d = derivar(p, agora);
   S("nBranco", "textContent", p.branco); S("nAzul", "textContent", p.azul);
-  S("pBranco", "textContent", dig(d.pts.branco)); S("pAzul", "textContent", dig(d.pts.azul));
+  S("pBrancoI", "textContent", d.pts.branco.i); S("pBrancoW", "textContent", d.pts.branco.w); S("pBrancoY", "textContent", d.pts.branco.y);
+  S("pAzulI", "textContent", d.pts.azul.i); S("pAzulW", "textContent", d.pts.azul.w); S("pAzulY", "textContent", d.pts.azul.y);
   S("cBranco", "innerHTML", cartoes(p.shidos.branco)); S("cAzul", "innerHTML", cartoes(p.shidos.azul));
   const vencLado = mostrarResultado && p.resultado ? p.resultado.lado : null;
-  S("lBranco", "cls", "linha branco" + (d.osaeLado === "branco" ? " segura" : "") + (vencLado === "branco" ? " venc" : ""));
-  S("lAzul", "cls", "linha azul" + (d.osaeLado === "azul" ? " segura" : "") + (vencLado === "azul" ? " venc" : ""));
+  S("lBranco", "cls", "atleta branco" + (d.osaeLado === "branco" ? " osae-ativo" : "") + (vencLado === "branco" ? " venc" : ""));
+  S("lAzul", "cls", "atleta azul" + (d.osaeLado === "azul" ? " osae-ativo" : "") + (vencLado === "azul" ? " venc" : ""));
+  const progressoOsae = d.osaeLado ? Math.min(1, d.osaeMs / REGRAS.osae.ippon) : 0;
+  S("barraBranco", "transform", "scaleX(" + (d.osaeLado === "branco" ? progressoOsae : 0) + ")");
+  S("barraAzul", "transform", "scaleX(" + (d.osaeLado === "azul" ? progressoOsae : 0) + ")");
 
+  S("categoria", "textContent", p.categoria || "");
+  S("rotulo", "textContent", p.rotulo || "");
   S("tempo", "textContent", fmtTempo(d.restMs));
   S("tempo", "cls", "tempo" + (d.esgotado ? " fim" : p.cron.rodando ? "" : " parado"));
-  S("osae", "cls", "osae" + (d.osaeLado ? " on " + (d.osaeLado === "azul" ? "a" : "b") : ""));
-  S("osae", "textContent", d.osaeLado ? String(Math.floor(d.osaeMs / 1000)).padStart(2, "0") : "");
-  S("info", "textContent", [p.categoria, p.rotulo].filter(Boolean).join(" · "));
+  S("rotuloTempo", "textContent", mostrarResultado ? "Luta encerrada" : "Tempo de luta");
+  const status = mostrarResultado ? "Resultado final" : d.osaeLado ? "Osaekomi" : p.cron.rodando ? "Em andamento" : p.iniciada ? "Luta pausada" : "Pronto para iniciar";
+  S("status", "textContent", status);
+  S("osae", "cls", "osae" + (d.osaeLado ? " on" : ""));
+  S("osaeLado", "textContent", d.osaeLado ? "OSAEKOMI · " + d.osaeLado.toUpperCase() : "");
+  S("osaeTempo", "textContent", d.osaeLado ? String(Math.floor(d.osaeMs / 1000)).padStart(2, "0") + " s" : "");
 
-  const hk = d.hansoku.branco || d.hansoku.azul;
-  S("aviso", "dsp", hk ? "block" : "none");
-  if (hk) S("aviso", "textContent", REGRAS.shidoMax + " PENALIDADES — HANSOKU-MAKE");
+  const avisoHansoku = "HANSOKUMAKE";
+  S("avisoBranco", "dsp", d.hansoku.branco ? "inline-flex" : "none");
+  S("avisoAzul", "dsp", d.hansoku.azul ? "inline-flex" : "none");
+  if (d.hansoku.branco) S("avisoBranco", "textContent", avisoHansoku);
+  if (d.hansoku.azul) S("avisoAzul", "textContent", avisoHansoku);
 
   const chave = p.lutaId + ":" + d.ippon;
-  if (d.ippon && ipponMostrado !== chave) { ipponMostrado = chave; ipponAte = Date.now() + 3500; }
+  if (d.ippon && ipponMostrado !== chave) {
+    ipponMostrado = chave; ipponAte = Date.now() + TEMPO_IPPON;
+    S("ipponAtleta", "textContent", d.ippon === "azul" ? p.azul : p.branco);
+    S("ippon", "cls", "ippon-entrando");
+    S("ipponLuz", "cls", "ippon-luz-entrando"); S("ipponLuz", "dsp", "block");
+    S("ippon", "dsp", "flex");
+  }
   if (!d.ippon) ipponMostrado = null;
-  S("ippon", "dsp", (d.ippon && Date.now() < ipponAte && !mostrarResultado) ? "flex" : "none");
+  const restanteIppon = ipponAte - Date.now();
+  if (d.ippon && !mostrarResultado && restanteIppon > 0) {
+    if (restanteIppon <= DURACAO_ANIM_IPPON) {
+      S("ippon", "cls", "ippon-saindo");
+      S("ipponLuz", "cls", "ippon-luz-saindo"); S("ipponLuz", "dsp", "block");
+    } else if (restanteIppon <= TEMPO_IPPON - DURACAO_ANIM_IPPON) {
+      S("ippon", "cls", "ippon-visivel");
+      S("ipponLuz", "cls", ""); S("ipponLuz", "dsp", "none");
+    }
+    S("ippon", "dsp", "flex");
+  } else {
+    S("ippon", "cls", ""); S("ippon", "dsp", "none");
+    S("ipponLuz", "cls", ""); S("ipponLuz", "dsp", "none");
+  }
 }
 setInterval(desenhar, 100);   // só redesenha: o tempo é DERIVADO do estado do servidor
 </script>
