@@ -234,6 +234,62 @@
   #telaControle .c-finalizar, #telaControle .c-resetar { min-height:clamp(58px, 14vw, 108px); padding:8px; border-radius:clamp(14px, 2.5vw, 20px); font-size:clamp(15px, 3.8vw, 28px); }
   #telaControle .c-finalizar { background:#eef2fa; color:#15233a; }
   #telaControle .c-resetar { background:#344761; color:#edf2ff; }
+  @media (max-width:600px) and (max-height:900px) {
+    body.modo-controle { height:100vh; height:100dvh; min-height:0; overflow:hidden; padding:6px 10px; }
+    body.modo-controle .container { height:100%; }
+    body.modo-controle #telaControle { display:flex; height:100%; min-height:0; flex-direction:column; justify-content:space-between; overflow-y:auto; overscroll-behavior:contain; }
+    #telaControle .c-topo { grid-template-columns:clamp(40px, 10vw, 48px) minmax(0, 1fr) auto; gap:6px; margin-bottom:0; }
+    #telaControle .c-voltar { width:clamp(40px, 10vw, 48px); height:clamp(40px, 10vw, 48px); border-radius:14px; }
+    #telaControle .c-marca { font-size:clamp(18px, 2.6vh, 22px); }
+    #telaControle .c-meta { margin-top:1px; font-size:clamp(9px, 1.45vh, 12px); }
+    #telaControle .c-conexao { gap:4px; padding:5px 8px; font-size:clamp(10px, 1.5vh, 12px); }
+    #telaControle .c-conexao i { width:7px; height:7px; }
+    #telaControle .c-aviso { margin:0; padding:5px 8px; border-radius:8px; font-size:clamp(10px, 1.5vh, 12px); }
+    #telaControle .c-assumir { min-height:36px; padding:4px 8px; }
+    #telaControle .c-paineis { gap:6px; }
+    #telaControle .c-painel { padding:clamp(5px, .9vh, 8px); border-radius:14px; }
+    #telaControle .c-painel-cab { margin-bottom:clamp(4px, .6vh, 6px); }
+    #telaControle .c-lado-label { font-size:clamp(10px, 1.3vh, 11px); }
+    #telaControle .c-atleta-nome { margin-top:2px; font-size:clamp(12px, 2vh, 16px); }
+    #telaControle .c-score { min-height:clamp(48px, 7.2vh, 62px); margin-bottom:clamp(4px, .65vh, 6px); padding:clamp(5px, .8vh, 7px) clamp(7px, 2vw, 9px); border-radius:10px; }
+    #telaControle .c-score-label { font-size:10px; }
+    #telaControle .c-score-value { font-size:clamp(28px, 4.5vh, 38px); }
+    #telaControle .c-grade { gap:clamp(3px, .65vh, 6px); }
+    #telaControle .c-cel { grid-template-columns:minmax(0, 1fr) clamp(40px, 10vw, 44px); gap:4px; }
+    #telaControle .c-cel .c-pontuar { min-height:clamp(40px, 5.4vh, 46px); padding:2px; border-radius:9px; font-size:clamp(11px, 3.5vw, 14px); }
+    #telaControle .c-cel .menos { min-height:clamp(40px, 5.4vh, 46px); border-radius:9px; font-size:22px; }
+    #telaControle .c-cel-shido .c-pontuar, #telaControle .c-cel-shido .menos { min-height:clamp(40px, 5vh, 44px); }
+    #telaControle .c-grade .osae { min-height:clamp(40px, 5.4vh, 46px); border-radius:9px; font-size:clamp(12px, 3.5vw, 15px); }
+    #telaControle .c-osae-bar { min-height:0; gap:6px; margin-top:0; padding:6px 10px; border-radius:12px; }
+    #telaControle .c-osae-info { gap:6px; font-size:clamp(11px, 1.65vh, 14px); }
+    #telaControle .c-osae-dot { width:9px; height:9px; }
+    #telaControle .c-toketa { min-width:clamp(78px, 22vw, 90px); min-height:clamp(40px, 5.5vh, 46px); padding:4px 6px; border-radius:10px; font-size:clamp(13px, 2vh, 16px); }
+    #telaControle .c-relogio { grid-template-columns:clamp(48px, 16vw, 60px) minmax(0, 1fr) clamp(62px, 19vw, 72px); gap:6px; margin-top:0; padding:clamp(6px, .9vh, 8px); border-radius:16px; }
+    #telaControle .c-ferramentas { gap:clamp(3px, .5vh, 5px); }
+    #telaControle .c-icone { min-height:clamp(36px, 5.2vh, 44px); padding:4px; border-radius:10px; }
+    #telaControle .c-icone svg { width:clamp(20px, 6vw, 28px); height:clamp(20px, 6vw, 28px); }
+    #telaControle .c-tempo .rotulo { margin-bottom:0; font-size:clamp(10px, 1.6vh, 13px); }
+    #telaControle .c-tempo .t { font-size:clamp(40px, 8.5vh, 72px); }
+    #telaControle .c-toggle svg { width:clamp(28px, 8vw, 40px); height:clamp(28px, 8vw, 40px); }
+    #telaControle .c-duracoes { gap:clamp(4px, 1vw, 8px); margin-top:0; }
+    #telaControle .c-duracao { min-height:clamp(38px, 5.4vh, 44px); padding:2px; border-radius:10px; font-size:clamp(11px, 1.5vh, 13px); }
+    #telaControle .c-rodape { gap:clamp(6px, 1.5vw, 10px); margin-top:0; }
+    #telaControle .c-finalizar, #telaControle .c-resetar { min-height:clamp(46px, 6.2vh, 54px); padding:4px; border-radius:12px; font-size:clamp(13px, 1.9vh, 16px); }
+  }
+  @media (max-width:600px) and (max-height:700px) {
+    body.modo-controle { padding:4px 10px; }
+    #telaControle .c-voltar { width:44px; height:44px; }
+    #telaControle .c-painel { padding:4px clamp(5px, .9vh, 7px); }
+    #telaControle .c-painel-cab { margin-bottom:3px; }
+    #telaControle .c-score { margin-bottom:3px; padding:4px 7px; }
+    #telaControle .c-grade { gap:3px; }
+    #telaControle .c-cel .c-pontuar, #telaControle .c-cel .menos { min-height:44px; }
+    #telaControle .c-cel-shido .c-pontuar, #telaControle .c-cel-shido .menos { min-height:44px; }
+    #telaControle .c-grade .osae { min-height:44px; }
+    #telaControle .c-osae-bar { padding:4px 8px; }
+    #telaControle .c-toketa, #telaControle .c-icone, #telaControle .c-duracao { min-height:44px; }
+    #telaControle .c-relogio { padding:4px; }
+  }
   .sel-fin { display:flex; gap:6px; margin:8px 0; }
   .sel-fin button { flex:1; min-height:56px; }
   #modalFin { position:fixed; inset:0; z-index:2000; background:rgba(0,0,0,.55); display:none; align-items:center; justify-content:center; padding:14px; }
@@ -503,7 +559,7 @@ function atualizar() {
   document.querySelector(".topo-area").style.display = c ? "none" : "";
   $("bannerAtiva").style.display = c ? "none" : "";
   $("fila").style.display = c ? "none" : ""; $("linkPlacar").parentNode.style.display = c ? "none" : "";
-  $("telaControle").style.display = c ? "block" : "none";
+  $("telaControle").style.display = c ? "" : "none";
   if (c) renderControle(); else { ultHtmlCtl = ""; render(); renderBanner(); }
 }
 
