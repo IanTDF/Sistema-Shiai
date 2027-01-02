@@ -167,36 +167,135 @@
 
   /* ---------- Placar eletrônico (tela de controle) ---------- */
   #telaControle { display:none; }
-  #telaControle button { width:auto; margin:0; }
-  .c-topo { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
-  .c-topo .tit { flex:1; font-size:13px; color:#555; line-height:1.2; }
-  .c-voltar { padding:12px 16px; background:#0f2a4d; color:#fff; }
-  .c-aviso { margin:6px 0; padding:8px 10px; border-radius:8px; background:#ffe3e0; color:#8a1c12; font-weight:bold; font-size:14px; }
-  .c-painel { border-radius:14px; padding:10px; margin-bottom:8px; }
-  .c-painel.branco { background:#fff; border:2px solid #cfd6e4; color:#0f2a4d; }
-  .c-painel.azul { background:#1565c0; color:#fff; }
-  .c-nome { display:flex; justify-content:space-between; align-items:center; font-weight:bold; font-size:18px; }
-  .c-pts { font-size:38px; font-weight:800; letter-spacing:2px; font-variant-numeric:tabular-nums; }
-  .c-grade { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:6px; }
-  .c-grade button { min-height:52px; font-size:15px; background:#0f2a4d; color:#fff; }
-  .c-painel.azul .c-grade button { background:#fff; color:#0f2a4d; }
-  .c-grade .shido { background:#ffd400 !important; color:#222 !important; }
-  .c-grade .osae { background:#f2a100 !important; color:#222 !important; }
-  .c-tempo { text-align:center; background:#161b36; color:#7ddc6f; border-radius:14px; padding:8px; margin-bottom:8px; }
-  .c-tempo .t { font-size:56px; font-weight:800; font-variant-numeric:tabular-nums; line-height:1.1; }
-  .c-tempo .o { font-size:20px; color:#ffd27a; min-height:24px; }
-  .c-linha { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; }
-  .c-linha button { flex:1; min-height:50px; font-size:15px; background:#eee; color:#0f2a4d; }
-  .c-linha .go { background:#1c7a3f; color:#fff; } .c-linha .stop { background:#c62828; color:#fff; }
-  .c-linha .fim { background:#0f2a4d; color:#fff; } .c-linha .perigo { background:#fff3cd; }
-  #telaControle button:disabled { opacity:.4; }
-  .sel-fin { display:flex; gap:6px; margin:8px 0; } .sel-fin button { flex:1; min-height:56px; }
+  body.modo-controle { box-sizing:border-box; min-height:100vh; min-height:100dvh; margin:0; padding:clamp(12px, 4vw, 32px); background:#0d192b; color:#edf2ff; font-family:system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  body.modo-controle *, body.modo-controle *::before, body.modo-controle *::after { box-sizing:border-box; }
+  body.modo-controle .container { width:100%; max-width:none; margin:0; padding:0; }
+  body.modo-controle #telaControle { display:block; width:100%; max-width:1000px; margin:0 auto; }
+  body.modo-controle button { width:auto; margin:0; border:0; font:inherit; font-weight:700; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+  body.modo-controle button:hover { opacity:1; filter:brightness(.97); }
+  #telaControle button:disabled { opacity:.4; cursor:not-allowed; }
+  .c-topo { display:grid; grid-template-columns:clamp(48px, 10vw, 78px) minmax(0, 1fr) auto; align-items:center; gap:clamp(8px, 2vw, 16px); margin-bottom:clamp(16px, 3.5vw, 28px); }
+  .c-voltar { display:grid; width:clamp(48px, 10vw, 78px); height:clamp(48px, 10vw, 78px); place-items:center; padding:0; border-radius:20px; background:#14243b; color:#f5f7fc; }
+  .c-voltar svg { width:clamp(22px, 4vw, 32px); height:clamp(22px, 4vw, 32px); }
+  .c-topo .tit { min-width:0; line-height:1.15; }
+  .c-marca { font-size:clamp(20px, 4vw, 32px); font-weight:800; letter-spacing:.1em; }
+  .c-meta { overflow:hidden; margin-top:3px; color:#aebbd0; font-size:clamp(11px, 2.3vw, 18px); text-overflow:ellipsis; white-space:nowrap; }
+  .c-conexao { display:flex; align-items:center; gap:8px; padding:clamp(8px, 1.7vw, 14px) clamp(10px, 2.6vw, 20px); border-radius:999px; background:#14243b; color:#63d7b8; font-size:clamp(11px, 2.5vw, 20px); font-weight:700; white-space:nowrap; }
+  .c-conexao i { width:clamp(8px, 1.8vw, 14px); height:clamp(8px, 1.8vw, 14px); border-radius:50%; background:currentColor; }
+  .c-conexao.off { color:#ff7979; }
+  .c-aviso { margin:8px 0; padding:12px 14px; border-radius:14px; background:#ffe3e0; color:#8a1c12; font-weight:700; font-size:clamp(13px, 2.5vw, 17px); }
+  .c-assumir { min-height:44px; padding:8px 12px; border-radius:10px; background:#30445f; color:#fff; }
+  .c-paineis { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); align-items:stretch; gap:clamp(6px, 3vw, 24px); }
+  .c-painel { display:flex; min-width:0; flex-direction:column; padding:clamp(10px, 3.1vw, 24px); border-radius:clamp(16px, 3vw, 24px); }
+  .c-painel.branco { background:#eef2fa; color:#15233a; }
+  .c-painel.azul { background:#1763b7; color:#fff; }
+  .c-painel-cab { min-width:0; margin-bottom:clamp(10px, 2.8vw, 22px); }
+  .c-lado-label { color:#61718d; font-size:clamp(11px, 2.8vw, 18px); font-weight:800; letter-spacing:.12em; text-transform:uppercase; }
+  .c-painel.azul .c-lado-label { color:#c3d7f7; }
+  .c-atleta-nome { overflow-wrap:anywhere; margin-top:4px; font-size:clamp(14px, 4.5vw, 30px); font-weight:750; line-height:1.12; }
+  .c-score { display:flex; min-height:clamp(78px, 19vw, 148px); flex-direction:column; justify-content:space-between; margin-bottom:clamp(10px, 2.6vw, 20px); padding:clamp(10px, 3vw, 22px); border-radius:clamp(12px, 2.5vw, 20px); }
+  .c-painel.branco .c-score { background:#fff; color:#15233a; }
+  .c-painel.azul .c-score { background:#0f4f9c; color:#fff; }
+  .c-score-label { color:#61718d; font-size:clamp(11px, 2.7vw, 20px); font-weight:800; letter-spacing:.13em; text-transform:uppercase; }
+  .c-painel.azul .c-score-label { color:#c3d7f7; }
+  .c-score-value { font-size:clamp(38px, 10.5vw, 84px); font-weight:800; font-variant-numeric:tabular-nums; line-height:.95; }
+  .c-grade { display:flex; flex:1; flex-direction:column; gap:clamp(6px, 2.7vw, 21px); }
+  .c-cel { display:grid; grid-template-columns:minmax(0, 1fr) clamp(44px, 9.8vw, 76px); gap:clamp(6px, 1.5vw, 12px); }
+  #telaControle .c-cel .c-pontuar { min-width:0; min-height:clamp(50px, 16.2vw, 124px); padding:4px; border-radius:clamp(10px, 2.2vw, 18px); font-size:clamp(12px, 4.1vw, 27px); line-height:1.1; white-space:nowrap; }
+  .c-painel.branco .c-pontuar { background:#14233a; color:#f3f5fb; }
+  .c-painel.azul .c-pontuar { background:#f4f6fc; color:#1760b5; }
+  #telaControle .c-cel .menos { width:100%; min-height:clamp(50px, 16.2vw, 124px); padding:0; border-radius:clamp(10px, 2.2vw, 18px); background:#d5deeb; color:#15233a; font-size:clamp(22px, 4.5vw, 34px); line-height:1; }
+  .c-painel.azul .c-cel .menos { background:#0d478c; color:#fff; }
+  #telaControle .c-cel-shido .c-pontuar, #telaControle .c-cel-shido .menos { min-height:clamp(44px, 8.5vw, 66px); }
+  .c-painel.branco .c-cel-shido .c-pontuar { background:#fff; color:#5e6f8d; }
+  .c-painel.azul .c-cel-shido .c-pontuar { background:#0f509c; color:#c3d7f7; }
+  #telaControle .c-grade .osae { width:100%; min-height:clamp(48px, 13.5vw, 104px); border-radius:clamp(10px, 2.2vw, 18px); background:#ff9d2f; color:#14233a; font-size:clamp(14px, 4.3vw, 27px); }
+  .c-osae-bar { display:flex; min-height:clamp(72px, 18.5vw, 142px); align-items:center; justify-content:space-between; gap:12px; margin-top:clamp(12px, 3vw, 24px); padding:clamp(12px, 2.6vw, 20px) clamp(14px, 3vw, 24px); border-radius:clamp(16px, 3vw, 24px); background:#14233a; }
+  .c-osae-info { display:flex; min-width:0; align-items:center; gap:clamp(8px, 2vw, 16px); color:#eff3ff; font-size:clamp(12px, 3.6vw, 27px); font-weight:800; }
+  .c-osae-dot { flex:0 0 auto; width:clamp(10px, 2.5vw, 20px); height:clamp(10px, 2.5vw, 20px); border-radius:50%; background:#ff9d2f; }
+  .c-osae-label, .c-osae-side, .c-osae-time { white-space:nowrap; }
+  .c-osae-bar:not(.ativo) .c-osae-dot { opacity:.4; }
+  .c-osae-vazio { color:#aebbd0; font-weight:600; }
+  .c-osae-time { color:#ff9d2f; }
+  #telaControle .c-toketa { min-width:clamp(90px, 26vw, 220px); min-height:clamp(52px, 15vw, 116px); padding:8px 12px; border-radius:clamp(12px, 2.5vw, 20px); background:#ff3037; color:#fff; font-size:clamp(16px, 4.5vw, 29px); }
+  .c-relogio { display:grid; grid-template-columns:clamp(60px, 19vw, 150px) minmax(0, 1fr) clamp(76px, 24vw, 184px); align-items:center; gap:clamp(8px, 2vw, 16px); margin-top:clamp(12px, 3vw, 24px); padding:clamp(10px, 2.5vw, 20px); border-radius:clamp(18px, 3vw, 26px); background:#14233a; }
+  .c-ferramentas { display:flex; flex-direction:column; gap:clamp(8px, 2vw, 16px); }
+  #telaControle .c-icone { display:grid; width:100%; min-height:clamp(48px, 14vw, 108px); place-items:center; padding:6px; border-radius:clamp(12px, 2vw, 18px); background:#344761; color:#fff; }
+  .c-icone svg { width:clamp(28px, 7vw, 54px); height:clamp(28px, 7vw, 54px); }
+  .c-tempo { min-width:0; text-align:center; color:#edf2ff; }
+  .c-tempo .rotulo { margin-bottom:2px; color:#aebbd0; font-size:clamp(11px, 2.8vw, 21px); font-weight:800; letter-spacing:.12em; text-transform:uppercase; }
+  .c-tempo .t { font-size:clamp(48px, 16vw, 138px); font-weight:800; font-variant-numeric:tabular-nums; letter-spacing:-.055em; line-height:1; white-space:nowrap; }
+  #telaControle .c-toggle { display:grid; width:100%; aspect-ratio:1; place-items:center; padding:0; border-radius:50%; background:#61d7b8; color:#fff; }
+  .c-toggle svg { width:clamp(34px, 10vw, 78px); height:clamp(34px, 10vw, 78px); }
+  .c-duracoes { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:clamp(6px, 1.5vw, 12px); margin-top:clamp(12px, 3vw, 24px); }
+  #telaControle .c-duracao { min-height:clamp(44px, 7.5vw, 64px); padding:6px 2px; border-radius:14px; background:#14233a; color:#aebbd0; font-size:clamp(12px, 3vw, 22px); white-space:nowrap; }
+  #telaControle .c-duracao.selecionada { background:#61d7b8; color:#102239; }
+  .c-rodape { display:grid; grid-template-columns:1.7fr 1fr; gap:clamp(8px, 2vw, 16px); margin-top:clamp(12px, 3vw, 24px); }
+  #telaControle .c-finalizar, #telaControle .c-resetar { min-height:clamp(58px, 14vw, 108px); padding:8px; border-radius:clamp(14px, 2.5vw, 20px); font-size:clamp(15px, 3.8vw, 28px); }
+  #telaControle .c-finalizar { background:#eef2fa; color:#15233a; }
+  #telaControle .c-resetar { background:#344761; color:#edf2ff; }
+  @media (max-width:600px) and (max-height:900px) {
+    body.modo-controle { height:100vh; height:100dvh; min-height:0; overflow:hidden; padding:6px 10px; }
+    body.modo-controle .container { height:100%; }
+    body.modo-controle #telaControle { display:flex; height:100%; min-height:0; flex-direction:column; justify-content:space-between; overflow-y:auto; overscroll-behavior:contain; }
+    #telaControle .c-topo { grid-template-columns:clamp(40px, 10vw, 48px) minmax(0, 1fr) auto; gap:6px; margin-bottom:0; }
+    #telaControle .c-voltar { width:clamp(40px, 10vw, 48px); height:clamp(40px, 10vw, 48px); border-radius:14px; }
+    #telaControle .c-marca { font-size:clamp(18px, 2.6vh, 22px); }
+    #telaControle .c-meta { margin-top:1px; font-size:clamp(9px, 1.45vh, 12px); }
+    #telaControle .c-conexao { gap:4px; padding:5px 8px; font-size:clamp(10px, 1.5vh, 12px); }
+    #telaControle .c-conexao i { width:7px; height:7px; }
+    #telaControle .c-aviso { margin:0; padding:5px 8px; border-radius:8px; font-size:clamp(10px, 1.5vh, 12px); }
+    #telaControle .c-assumir { min-height:36px; padding:4px 8px; }
+    #telaControle .c-paineis { gap:6px; }
+    #telaControle .c-painel { padding:clamp(5px, .9vh, 8px); border-radius:14px; }
+    #telaControle .c-painel-cab { margin-bottom:clamp(4px, .6vh, 6px); }
+    #telaControle .c-lado-label { font-size:clamp(10px, 1.3vh, 11px); }
+    #telaControle .c-atleta-nome { margin-top:2px; font-size:clamp(12px, 2vh, 16px); }
+    #telaControle .c-score { min-height:clamp(48px, 7.2vh, 62px); margin-bottom:clamp(4px, .65vh, 6px); padding:clamp(5px, .8vh, 7px) clamp(7px, 2vw, 9px); border-radius:10px; }
+    #telaControle .c-score-label { font-size:10px; }
+    #telaControle .c-score-value { font-size:clamp(28px, 4.5vh, 38px); }
+    #telaControle .c-grade { gap:clamp(3px, .65vh, 6px); }
+    #telaControle .c-cel { grid-template-columns:minmax(0, 1fr) clamp(40px, 10vw, 44px); gap:4px; }
+    #telaControle .c-cel .c-pontuar { min-height:clamp(40px, 5.4vh, 46px); padding:2px; border-radius:9px; font-size:clamp(11px, 3.5vw, 14px); }
+    #telaControle .c-cel .menos { min-height:clamp(40px, 5.4vh, 46px); border-radius:9px; font-size:22px; }
+    #telaControle .c-cel-shido .c-pontuar, #telaControle .c-cel-shido .menos { min-height:clamp(40px, 5vh, 44px); }
+    #telaControle .c-grade .osae { min-height:clamp(40px, 5.4vh, 46px); border-radius:9px; font-size:clamp(12px, 3.5vw, 15px); }
+    #telaControle .c-osae-bar { min-height:0; gap:6px; margin-top:0; padding:6px 10px; border-radius:12px; }
+    #telaControle .c-osae-info { gap:6px; font-size:clamp(11px, 1.65vh, 14px); }
+    #telaControle .c-osae-dot { width:9px; height:9px; }
+    #telaControle .c-toketa { min-width:clamp(78px, 22vw, 90px); min-height:clamp(40px, 5.5vh, 46px); padding:4px 6px; border-radius:10px; font-size:clamp(13px, 2vh, 16px); }
+    #telaControle .c-relogio { grid-template-columns:clamp(48px, 16vw, 60px) minmax(0, 1fr) clamp(62px, 19vw, 72px); gap:6px; margin-top:0; padding:clamp(6px, .9vh, 8px); border-radius:16px; }
+    #telaControle .c-ferramentas { gap:clamp(3px, .5vh, 5px); }
+    #telaControle .c-icone { min-height:clamp(36px, 5.2vh, 44px); padding:4px; border-radius:10px; }
+    #telaControle .c-icone svg { width:clamp(20px, 6vw, 28px); height:clamp(20px, 6vw, 28px); }
+    #telaControle .c-tempo .rotulo { margin-bottom:0; font-size:clamp(10px, 1.6vh, 13px); }
+    #telaControle .c-tempo .t { font-size:clamp(40px, 8.5vh, 72px); }
+    #telaControle .c-toggle svg { width:clamp(28px, 8vw, 40px); height:clamp(28px, 8vw, 40px); }
+    #telaControle .c-duracoes { gap:clamp(4px, 1vw, 8px); margin-top:0; }
+    #telaControle .c-duracao { min-height:clamp(38px, 5.4vh, 44px); padding:2px; border-radius:10px; font-size:clamp(11px, 1.5vh, 13px); }
+    #telaControle .c-rodape { gap:clamp(6px, 1.5vw, 10px); margin-top:0; }
+    #telaControle .c-finalizar, #telaControle .c-resetar { min-height:clamp(46px, 6.2vh, 54px); padding:4px; border-radius:12px; font-size:clamp(13px, 1.9vh, 16px); }
+  }
+  @media (max-width:600px) and (max-height:700px) {
+    body.modo-controle { padding:4px 10px; }
+    #telaControle .c-voltar { width:44px; height:44px; }
+    #telaControle .c-painel { padding:4px clamp(5px, .9vh, 7px); }
+    #telaControle .c-painel-cab { margin-bottom:3px; }
+    #telaControle .c-score { margin-bottom:3px; padding:4px 7px; }
+    #telaControle .c-grade { gap:3px; }
+    #telaControle .c-cel .c-pontuar, #telaControle .c-cel .menos { min-height:44px; }
+    #telaControle .c-cel-shido .c-pontuar, #telaControle .c-cel-shido .menos { min-height:44px; }
+    #telaControle .c-grade .osae { min-height:44px; }
+    #telaControle .c-osae-bar { padding:4px 8px; }
+    #telaControle .c-toketa, #telaControle .c-icone, #telaControle .c-duracao { min-height:44px; }
+    #telaControle .c-relogio { padding:4px; }
+  }
+  .sel-fin { display:flex; gap:6px; margin:8px 0; }
+  .sel-fin button { flex:1; min-height:56px; }
   #modalFin { position:fixed; inset:0; z-index:2000; background:rgba(0,0,0,.55); display:none; align-items:center; justify-content:center; padding:14px; }
   #modalFin .cx { background:#fff; border-radius:14px; padding:16px; width:100%; max-width:420px; }
   .badge { display:inline-block; padding:2px 8px; border-radius:10px; background:#f2a100; color:#222; font-size:12px; font-weight:bold; }
   .btn-iniciar { width:100%; min-height:48px; background:#1c7a3f; color:#fff; font-size:16px; }
-  .c-cel { display:flex; flex-direction:column; gap:3px; }
-  .c-painel .c-grade button.menos { min-height:30px; font-size:22px; line-height:1; padding:0; background:#c62828; color:#fff; }
   details.sem-placar { margin-top:8px; } details.sem-placar summary { font-size:13px; color:#777; cursor:pointer; }
 </style>
 
@@ -456,9 +555,11 @@ function renderBanner() {
 function atualizar() {
   if (modo === "controle" && !(placar && (ativo(placar) || placar.estado === "finalizando"))) modo = "lista";
   const c = modo === "controle";
+  document.body.classList.toggle("modo-controle", c);
   document.querySelector(".topo-area").style.display = c ? "none" : "";
+  $("bannerAtiva").style.display = c ? "none" : "";
   $("fila").style.display = c ? "none" : ""; $("linkPlacar").parentNode.style.display = c ? "none" : "";
-  $("telaControle").style.display = c ? "block" : "none";
+  $("telaControle").style.display = c ? "" : "none";
   if (c) renderControle(); else { ultHtmlCtl = ""; render(); renderBanner(); }
 }
 
@@ -562,14 +663,16 @@ function painel(lado, d) {
   const p = placar, nome = p[lado], x = d.pts[lado], pode = souControlador() && online() && p.estado !== "finalizando";
   const di = pode && p.iniciada ? "" : "disabled";
   const osaeOn = !!d.osaeLado;
-  const cel = (t, rot, cls) => `<div class="c-cel"><button ${cls ? `class="${cls}"` : ""} ${di} onclick="${t === "shido" ? `cmd('shido',{lado:'${lado}'})` : `cmd('ponto',{lado:'${lado}',tipo:'${t}'})`}">${rot}</button>
-      <button class="menos" ${pode && podeRemover(p, lado, t) ? "" : "disabled"} title="Remover um" onclick="cmd('remover',{lado:'${lado}',tipo:'${t}'})">−</button></div>`;
+  const cel = (t, rot, cls) => `<div class="c-cel${t === "shido" ? " c-cel-shido" : ""}">
+      <button type="button" class="c-pontuar ${cls || ""}" aria-label="Registrar ${rot}" ${di} onclick="${t === "shido" ? `cmd('shido',{lado:'${lado}'})` : `cmd('ponto',{lado:'${lado}',tipo:'${t}'})`}">${rot}</button>
+      <button type="button" class="menos" ${pode && podeRemover(p, lado, t) ? "" : "disabled"} title="Remover um" aria-label="Remover ${rot} de ${escH(nome)}" onclick="cmd('remover',{lado:'${lado}',tipo:'${t}'})">−</button></div>`;
   return `<div class="c-painel ${lado}">
-    <div class="c-nome"><span>${lado === "azul" ? "🔵" : "⚪"} ${escH(nome)}</span><span class="c-pts">${x.i}${x.w}${x.y}</span></div>
+    <div class="c-painel-cab"><div class="c-lado-label">${lado}</div><div class="c-atleta-nome">${escH(nome)}</div></div>
+    <div class="c-score"><div class="c-score-label">Pontos</div><div class="c-score-value">${x.i * 100 + x.w * 10 + x.y}</div></div>
     <div class="c-grade">
       ${cel("i", "Ippon")}${cel("w", "Waza-ari")}${cel("y", "Yuko")}
       ${cel("shido", `Shido ${p.shidos[lado]}/${REGRAS.shidoMax}`, "shido")}
-      <button class="osae" ${di || osaeOn ? "disabled" : ""} style="grid-column:span 2;align-self:start" onclick="cmd('osaeIniciar',{lado:'${lado}'})">Osaekomi</button>
+      <button type="button" class="osae" ${di || osaeOn ? "disabled" : ""} onclick="cmd('osaeIniciar',{lado:'${lado}'})">Osaekomi</button>
     </div></div>`;
 }
 
@@ -578,29 +681,46 @@ function renderControle() {
   const d = derivar(p, relogio.agora()), meu = souControlador(), on = online();
   const pode = meu && on && p.estado !== "finalizando";
   const rod = p.cron.rodando;
+  const duracaoRapida = REGRAS.duracoesRapidas.includes(p.cron.duracaoMs / 1000);
   const html = `
-    <div class="c-topo"><button class="c-voltar" onclick="voltar()">← Voltar</button>
-      <div class="tit"><b>Área ${areaId}</b> · ${escH(p.categoria)}<br>${escH(p.rotulo)}</div></div>
+    <div class="c-topo">
+      <button type="button" class="c-voltar" aria-label="Voltar" title="Voltar" onclick="voltar()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+      </button>
+      <div class="tit"><div class="c-marca">SHIAI</div><div class="c-meta">Área ${String(areaId).padStart(2, "0")} · ${escH(p.categoria)} · ${escH(p.rotulo)}</div></div>
+      <div class="c-conexao ${on ? "on" : "off"}"><i></i><span>${on ? "Conectado" : "Sem conexão"}</span></div>
+    </div>
     ${!on ? `<div class="c-aviso">Sem conexão — comandos desativados. O tempo segue correto.</div>` : ""}
-    ${!meu ? `<div class="c-aviso">Outro dispositivo controla esta luta. <button style="margin-left:6px;padding:6px 10px" onclick="retomar(${p.lutaId})">Assumir controle</button></div>` : ""}
-    ${p.estado === "finalizando" ? `<div class="c-aviso">Finalização pendente. <button style="margin-left:6px;padding:6px 10px" onclick="finalizarFluxo()">Concluir finalização</button></div>` : ""}
-    ${painel("branco", d)}${painel("azul", d)}
-    <div class="c-tempo"><div class="t" id="cTempo">&nbsp;</div><div class="o" id="cOsae"></div></div>
-    <div class="c-linha">
-      ${rod ? `<button class="stop" ${pode ? "" : "disabled"} onclick="cmd('pausar')">⏸ Pausar</button>`
-            : `<button class="go" ${pode ? "" : "disabled"} onclick="cmd('iniciar')">▶ ${p.iniciada ? "Continuar" : "Iniciar"}</button>`}
-      <button ${d.osaeLado && pode ? "" : "disabled"} onclick="cmd('osaeFim',{})">Toketa</button>
-      <button ${pode ? "" : "disabled"} onclick="if(confirm('Reiniciar o cronômetro?'))cmd('reiniciar')">Reiniciar</button>
-      <button ${pode ? "" : "disabled"} onclick="definirTempo()">Definir tempo</button>
+    ${!meu ? `<div class="c-aviso">Outro dispositivo controla esta luta. <button type="button" class="c-assumir" onclick="retomar(${p.lutaId})">Assumir controle</button></div>` : ""}
+    ${p.estado === "finalizando" ? `<div class="c-aviso">Finalização pendente. <button type="button" class="c-assumir" onclick="finalizarFluxo()">Concluir finalização</button></div>` : ""}
+    <div class="c-paineis">${painel("branco", d)}${painel("azul", d)}</div>
+    <div class="c-osae-bar${d.osaeLado ? " ativo" : ""}">
+      <div class="c-osae-info"><i class="c-osae-dot"></i><span class="c-osae-label">OSAEKOMI ·</span>
+        ${d.osaeLado ? `<strong class="c-osae-side" id="cOsaeLado"></strong><strong class="c-osae-time" id="cOsaeTempo"></strong>` : `<span class="c-osae-vazio">—</span>`}
+      </div>
+      <button type="button" class="c-toketa" ${d.osaeLado && pode ? "" : "disabled"} onclick="cmd('osaeFim',{})">Toketa</button>
     </div>
-    <div class="c-linha">
-      <span style="align-self:center;font-size:13px">Duração:</span>
-      ${REGRAS.duracoesRapidas.map(s => `<button ${pode ? "" : "disabled"} style="${p.cron.duracaoMs === s * 1000 ? "outline:3px solid #1c7a3f" : ""}" onclick="duracao(${s})">${s / 60} min</button>`).join("")}
-      <button ${pode ? "" : "disabled"} onclick="duracao(0)">Outra</button>
+    <div class="c-relogio">
+      <div class="c-ferramentas">
+        <button type="button" class="c-icone" aria-label="Reiniciar cronômetro" title="Reiniciar cronômetro" ${pode ? "" : "disabled"} onclick="if(confirm('Reiniciar o cronômetro?'))cmd('reiniciar')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.8-4L3 10"/><path d="M3 4v6h6"/><path d="M4 13a8 8 0 0 0 14.8 4L21 14"/><path d="M21 20v-6h-6"/></svg>
+        </button>
+        <button type="button" class="c-icone" aria-label="Editar tempo" title="Editar tempo" ${pode ? "" : "disabled"} onclick="definirTempo()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 4 4 4L9 19l-5 1 1-5Z"/><path d="m14 6 4 4"/></svg>
+        </button>
+      </div>
+      <div class="c-tempo"><div class="rotulo">Tempo de luta</div><div class="t" id="cTempo" aria-live="off">&nbsp;</div></div>
+      ${rod
+        ? `<button type="button" class="c-toggle" aria-label="Pausar cronômetro" title="Pausar cronômetro" ${pode ? "" : "disabled"} onclick="cmd('pausar')"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM15 5h4v14h-4z"/></svg></button>`
+        : `<button type="button" class="c-toggle" aria-label="${p.iniciada ? "Continuar" : "Iniciar"} cronômetro" title="${p.iniciada ? "Continuar" : "Iniciar"}" ${pode ? "" : "disabled"} onclick="cmd('iniciar')"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15L19 12z"/></svg></button>`}
     </div>
-    <div class="c-linha">
-      <button class="fim" ${pode && p.iniciada ? "" : "disabled"} onclick="abrirFinalizar()">🏁 Finalizar luta</button>
-      <button class="perigo" ${on ? "" : "disabled"} onclick="resetarLuta()">↺ Resetar</button>
+    <div class="c-duracoes">
+      ${REGRAS.duracoesRapidas.map(s => `<button type="button" class="c-duracao${p.cron.duracaoMs === s * 1000 ? " selecionada" : ""}" ${pode ? "" : "disabled"} onclick="duracao(${s})">${s / 60} min</button>`).join("")}
+      <button type="button" class="c-duracao${duracaoRapida ? "" : " selecionada"}" ${pode ? "" : "disabled"} onclick="duracao(0)">Outra</button>
+    </div>
+    <div class="c-rodape">
+      <button type="button" class="c-finalizar" ${pode && p.iniciada ? "" : "disabled"} onclick="abrirFinalizar()">Finalizar luta</button>
+      <button type="button" class="c-resetar" ${on ? "" : "disabled"} onclick="resetarLuta()">Resetar</button>
     </div>`;
   if (html !== ultHtmlCtl) { $("telaControle").innerHTML = html; ultHtmlCtl = html; }   // não troca os botões à toa (toques perdidos)
   tickTempo();
@@ -655,7 +775,12 @@ function tickTempo() {
   if (!placar) return;
   const d = derivar(placar, relogio.agora());
   const t = $("cTempo"); if (t) { const x = fmtTempo(d.restMs); if (t.textContent !== x) t.textContent = x; }
-  const o = $("cOsae"); if (o) { const x = d.osaeLado ? "Osaekomi " + (d.osaeLado === "azul" ? "🔵 " : "⚪ ") + Math.floor(d.osaeMs / 1000) + " s" : ""; if (o.textContent !== x) o.textContent = x; }
+  const ladoOsae = $("cOsaeLado"), tempoOsae = $("cOsaeTempo");
+  if (ladoOsae && tempoOsae && d.osaeLado) {
+    const lado = d.osaeLado.toUpperCase(), tempo = String(Math.floor(d.osaeMs / 1000)).padStart(2, "0") + " s";
+    if (ladoOsae.textContent !== lado) ladoOsae.textContent = lado;
+    if (tempoOsae.textContent !== tempo) tempoOsae.textContent = tempo;
+  }
 }
 setInterval(() => {
   if (!placar || !(ativo(placar) || placar.estado === "finalizando")) return;
