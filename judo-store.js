@@ -43,6 +43,9 @@ function _clonar(x) { return JSON.parse(JSON.stringify(x)); }
 
 function _notificar(key) {
   _ouvintes.forEach(fn => { try { fn(key); } catch (e) { console.error(e); } });
+  if (key === STORE_KEYS.LUTAS && _usuarioPodeReconciliar()) {
+    reconciliarMataMata();
+  }
 }
 
 // Gravação recusada pelo Firestore (permissão, rede...): avisa na tela.
@@ -175,8 +178,10 @@ async function resetarCampeonato() {
 }
 
 function proximoId(lista) {
-  if (!lista.length) return 1;
-  return Math.max(...lista.map(x => x.id)) + 1;
+  let ids = lista.map(x => x.id).filter(id =>
+    Number.isSafeInteger(id) && id < 1000000000
+  );
+  return ids.length ? Math.max(...ids) + 1 : 1;
 }
 
 // ================= CATEGORIAS =================
@@ -464,6 +469,194 @@ function getAreaDaLuta(lutaId) {
   return getAreas().find(a => a.lutas.includes(lutaId)) || null;
 }
 
+function _usuarioPodeReconciliar() {
+  let papel = typeof window !== "undefined" && window.usuarioAtual && window.usuarioAtual.papel;
+  return papel === "admin" || papel === "mesario";
+}
+
+function _quantidadeLutasNaFase(categoria, fase) {
+  let quantidade = Math.ceil((categoria.atletas || []).length / 2);
+  for (let atual = 1; atual < fase; atual++) {
+    quantidade = Math.ceil(quantidade / 2);
+  }
+  return quantidade;
+}
+
+function _idDeterministicoLuta(categoriaId, fase, posicao) {
+  let id = 1000000000 + categoriaId * 10000 + fase * 100 + posicao;
+  if (!Number.isSafeInteger(id)) {
+    throw new Error("ID determinístico de luta fora do intervalo seguro.");
+  }
+  return id;
+}
+
+async function _reconciliarFaseMataMata(categoria, fase) {
+  let lutasOrigem = getLutas()
+    .filter(l => l.categoriaId === categoria.id && l.tipo === "mataMata" && l.fase === fase)
+    .sort((a, b) => a.posicao - b.posicao);
+  let quantidadeOrigem = _quantidadeLutasNaFase(categoria, fase);
+
+  if (quantidadeOrigem <= 1 || lutasOrigem.length !== quantidadeOrigem ||
+      lutasOrigem.some((l, i) => l.posicao !== i || l.status !== "finalizada")) {
+    return false;
+  }
+
+  let lutasDestino = [];
+  for (let i = 0; i < lutasOrigem.length; i += 2) {
+    let posicao = i / 2;
+    lutasDestino.push({
+      id: _idDeterministicoLuta(categoria.id, fase + 1, posicao),
+      categoriaId: categoria.id,
+      tipo: "mataMata",
+      fase: fase + 1,
+      posicao: posicao
+    });
+  }
+
+  let colecaoLutas = db.collection("lutas");
+  let refsOrigem = lutasOrigem.map(l => colecaoLutas.doc(String(l.id)));
+  let refsDestino = lutasDestino.map(l => colecaoLutas.doc(String(l.id)));
+  let refsAreas = getAreas().map(a => ({
+    id: a.id,
+    ref: db.collection("areas").doc(String(a.id))
+  }));
+
+  return db.runTransaction(async tx => {
+    let [snapsOrigem, snapsDestino, snapsAreas] = await Promise.all([
+      Promise.all(refsOrigem.map(ref => tx.get(ref))),
+      Promise.all(refsDestino.map(ref => tx.get(ref))),
+      Promise.all(refsAreas.map(area => tx.get(area.ref)))
+    ]);
+
+    let dadosOrigem = snapsOrigem.map(s => s.exists ? s.data() : null);
+    if (dadosOrigem.some((l, i) =>
+      !l || l.id !== lutasOrigem[i].id || l.categoriaId !== categoria.id ||
+      l.tipo !== "mataMata" || l.fase !== fase || l.posicao !== i ||
+      l.status !== "finalizada" || ![l.atletaA, l.atletaB].includes(l.vencedor)
+    )) {
+      return false;
+    }
+
+    let destinosAtualizados = lutasDestino.map((destino, i) => {
+      let lutaA = dadosOrigem[i * 2];
+      let lutaB = dadosOrigem[i * 2 + 1];
+      return Object.assign({}, destino, {
+        atletaA: lutaA.vencedor,
+        atletaB: lutaB ? lutaB.vencedor : "BYE",
+        vencedor: null,
+        tipoVitoria: null,
+        status: "pendente",
+        proximaLutaId: null
+      });
+    });
+
+    snapsDestino.forEach((snap, i) => {
+      if (!snap.exists) return;
+      let existente = snap.data();
+      let esperado = destinosAtualizados[i];
+      if (existente.id !== esperado.id || existente.categoriaId !== esperado.categoriaId ||
+          existente.tipo !== esperado.tipo || existente.fase !== esperado.fase ||
+          existente.posicao !== esperado.posicao ||
+          existente.atletaA !== esperado.atletaA || existente.atletaB !== esperado.atletaB) {
+        throw new Error("Conflito no ID determinístico da luta " + esperado.id + ".");
+      }
+    });
+
+    destinosAtualizados.forEach((destino, i) => {
+      if (!snapsDestino[i].exists) tx.set(refsDestino[i], destino);
+    });
+
+    dadosOrigem.forEach((origem, i) => {
+      let idDestino = destinosAtualizados[Math.floor(i / 2)].id;
+      if (origem.proximaLutaId !== idDestino) {
+        tx.update(refsOrigem[i], { proximaLutaId: idDestino });
+      }
+    });
+
+    let idsPorArea = new Map();
+    snapsAreas.forEach((snap, i) => {
+      if (!snap.exists) return;
+      let idsDaFila = snap.data().lutas || [];
+      lutasOrigem.forEach((origem, posicao) => {
+        if (posicao % 2 !== 0 || !idsDaFila.includes(origem.id)) return;
+        let idDestino = destinosAtualizados[Math.floor(posicao / 2)].id;
+        if (idsDaFila.includes(idDestino)) return;
+        let ids = idsPorArea.get(i) || [];
+        ids.push(idDestino);
+        idsPorArea.set(i, ids);
+      });
+    });
+
+    idsPorArea.forEach((ids, i) => {
+      tx.update(refsAreas[i].ref, {
+        lutas: firebase.firestore.FieldValue.arrayUnion(...ids)
+      });
+    });
+
+    return true;
+  });
+}
+
+const _reconciliacoesMataMata = new Map();
+
+function _reconciliarCategoriaMataMata(categoriaId) {
+  let atual = _reconciliacoesMataMata.get(categoriaId);
+  if (atual) {
+    atual.solicitada = true;
+    return atual.promessa;
+  }
+
+  let estado = { solicitada: true, promessa: null };
+  _reconciliacoesMataMata.set(categoriaId, estado);
+  estado.promessa = (async () => {
+    try {
+      do {
+        estado.solicitada = false;
+        if (!_usuarioPodeReconciliar()) return;
+
+        let categoria = getCategoriaPorId(categoriaId);
+        if (!categoria || categoria.tipo !== "mataMata") return;
+        let fases = Array.from(new Set(getLutas()
+          .filter(l => l.categoriaId === categoriaId && l.tipo === "mataMata")
+          .map(l => l.fase)))
+          .filter(fase => Number.isInteger(fase) && fase > 0)
+          .sort((a, b) => a - b);
+
+        for (const fase of fases) {
+          await _reconciliarFaseMataMata(categoria, fase);
+        }
+      } while (estado.solicitada);
+    } finally {
+      if (_reconciliacoesMataMata.get(categoriaId) === estado) {
+        _reconciliacoesMataMata.delete(categoriaId);
+      }
+    }
+  })();
+  return estado.promessa;
+}
+
+async function reconciliarMataMata(categoriaId) {
+  if (!_usuarioPodeReconciliar()) return;
+  await iniciarStore();
+
+  let categorias = categoriaId == null
+    ? getCategorias().filter(c => c.tipo === "mataMata")
+    : getCategorias().filter(c => c.id === categoriaId && c.tipo === "mataMata");
+
+  await Promise.all(categorias.map(categoria =>
+    _reconciliarCategoriaMataMata(categoria.id).catch(err => {
+      console.error("Erro ao reconciliar o mata-mata da categoria " + categoria.id + ":", err);
+      _falhaGravacao(err);
+    })
+  ));
+}
+
+if (typeof window !== "undefined" && window.addEventListener) {
+  window.addEventListener("online", () => {
+    if (_usuarioPodeReconciliar()) reconciliarMataMata();
+  });
+}
+
 function ordenarFilaInteligente(lutas) {
   let fila = [];
   let pendentes = [...lutas];
@@ -550,9 +743,7 @@ function getLutasDaArea(areaId) {
 // Só a interface de ÁREA deve chamar esta função. Ela:
 //  1. marca a luta como finalizada
 //  2. atualiza a pontuação (quando for rodízio)
-//  3. avança o chaveamento automaticamente (quando for mata-mata)
-//  4. define proximaLutaId nas lutas que alimentam a próxima
-//  5. adiciona a nova luta gerada na MESMA área de origem
+//  3. solicita a reconciliação do mata-mata depois de registrar o resultado
 // ============================================================
 function atualizarResultado(idLuta, vencedor, tipoVitoria) {
   let lutas = getLutas();
@@ -609,91 +800,35 @@ function atualizarResultado(idLuta, vencedor, tipoVitoria) {
     }
   }
 
-  // ---------- MATA-MATA: avanço automático de fase ----------
+  // ---------- MATA-MATA: finaliza a categoria quando termina a final ----------
   else if (luta.tipo === "mataMata") {
     let lutasDaFase = getLutas()
       .filter(l => l.categoriaId === categoria.id && l.tipo === "mataMata" && l.fase === luta.fase)
       .sort((a, b) => a.posicao - b.posicao);
 
-    let todasFinalizadas = lutasDaFase.every(l => l.status === "finalizada");
+    if (lutasDaFase.length === 1 && lutasDaFase[0].status === "finalizada") {
+      let final = lutasDaFase[0];
+      let campeao = final.vencedor;
+      let vice = (final.atletaA === campeao) ? final.atletaB : final.atletaA;
 
-    if (todasFinalizadas) {
-      if (lutasDaFase.length === 1) {
-        // 🏆 Final decidida
-        let final = lutasDaFase[0];
-        let campeao = final.vencedor;
-        let vice = (final.atletaA === campeao) ? final.atletaB : final.atletaA;
+      let lutasFaseAnterior = getLutas()
+        .filter(l => l.categoriaId === categoria.id && l.tipo === "mataMata" && l.fase === luta.fase - 1)
+        .sort((a, b) => a.posicao - b.posicao);
 
-        let lutasFaseAnterior = getLutas()
-          .filter(l => l.categoriaId === categoria.id && l.tipo === "mataMata" && l.fase === luta.fase - 1)
-          .sort((a, b) => a.posicao - b.posicao);
+      // Heurística simples de 3º lugar: perdedor da primeira semifinal
+      // (não é uma disputa de 3º lugar real — pode ser refinado depois)
+      let terceiros = [];
+      lutasFaseAnterior.forEach(semi => {
+        let perdedor = (semi.vencedor === semi.atletaA) ? semi.atletaB : semi.atletaA;
+        terceiros.push(perdedor);
+      });
 
-        // Heurística simples de 3º lugar: perdedor da primeira semifinal
-        // (não é uma disputa de 3º lugar real — pode ser refinado depois)
-        let terceiros = [];
-
-lutasFaseAnterior.forEach(semi => {
-  let perdedor = (semi.vencedor === semi.atletaA) ? semi.atletaB : semi.atletaA;
-  terceiros.push(perdedor);
-});
-
-let terceiro = terceiros.join(" / ");
-
-        categoria.finalizada = true;
-        categoria.resultadoFinal = { campeao, vice, terceiro };
-        saveCategorias(categorias);
-      } else {
-        // Evita gerar a próxima fase duas vezes
-        let jaAvancou = getLutas().some(
-          l => l.categoriaId === categoria.id && l.tipo === "mataMata" && l.fase === luta.fase + 1
-        );
-
-        if (!jaAvancou) {
-          let lutasArr = getLutas();
-
-          for (let i = 0; i < lutasDaFase.length; i += 2) {
-            let lutaA = lutasDaFase[i];
-            let lutaB = lutasDaFase[i + 1];
-
-            let atletaA = lutaA.vencedor;
-            let atletaB = lutaB ? lutaB.vencedor : "BYE";
-
-            // Regra simples por enquanto: a nova luta fica na MESMA área
-            // da primeira luta que a originou
-            let areaOrigem = getAreaDaLuta(lutaA.id);
-
-            let novaLuta = {
-              id: proximoId(lutasArr),
-              categoriaId: categoria.id,
-              atletaA: atletaA,
-              atletaB: atletaB,
-              vencedor: null,
-              tipoVitoria: null,
-              status: "pendente",
-              tipo: "mataMata",
-              fase: luta.fase + 1,
-              posicao: i / 2,
-              proximaLutaId: null
-            };
-            lutasArr.push(novaLuta);
-
-            let refA = lutasArr.find(l => l.id === lutaA.id);
-            if (refA) refA.proximaLutaId = novaLuta.id;
-
-            if (lutaB) {
-              let refB = lutasArr.find(l => l.id === lutaB.id);
-              if (refB) refB.proximaLutaId = novaLuta.id;
-            }
-
-            if (areaOrigem) {
-              adicionarLutaNaArea(areaOrigem.id, novaLuta.id);
-            }
-          }
-
-          saveLutas(lutasArr);
-        }
-      }
+      categoria.finalizada = true;
+      categoria.resultadoFinal = { campeao, vice, terceiro: terceiros.join(" / ") };
+      saveCategorias(categorias);
     }
+
+    reconciliarMataMata(categoria.id);
   }
 
   return getLutaPorId(idLuta);
@@ -707,7 +842,7 @@ let terceiro = terceiros.join(" / ");
 //
 // Retorna { ok: true } ou { ok: false, motivo: "..." }.
 // ============================================================
-function corrigirResultado(idLuta) {
+async function corrigirResultado(idLuta) {
   let lutas = getLutas();
   let luta = lutas.find(l => l.id === idLuta);
 
@@ -716,23 +851,60 @@ function corrigirResultado(idLuta) {
     return { ok: false, motivo: "Só é possível corrigir lutas finalizadas." };
   }
 
-  // guarda o resultado antigo ANTES de limpar (o rodízio precisa dele)
-  let vencedorAntigo = luta.vencedor;
-  let tipoVitoriaAntigo = luta.tipoVitoria;
-
-  // ---------- validação (mata-mata): fase seguinte já tem resultado? ----------
   let seguintes = [];
+  let placaresServidor = null;
+  let areasServidor = null;
   if (luta.tipo === "mataMata") {
-    seguintes = lutas.filter(l =>
-      l.categoriaId === luta.categoriaId &&
-      l.tipo === "mataMata" &&
-      l.fase === luta.fase + 1
+    let categoriaAtual = getCategoriaPorId(luta.categoriaId);
+    if (!categoriaAtual) {
+      return { ok: false, motivo: "A categoria desta luta não foi encontrada." };
+    }
+
+    let quantidadeOrigem = _quantidadeLutasNaFase(categoriaAtual, luta.fase);
+    let quantidadeSeguinte = quantidadeOrigem > 1 ? Math.ceil(quantidadeOrigem / 2) : 0;
+    let idsEsperados = Array.from({ length: quantidadeSeguinte }, (_, posicao) =>
+      _idDeterministicoLuta(categoriaAtual.id, luta.fase + 1, posicao)
     );
+
+    try {
+      let [snapsSeguintes, placares, areas] = await Promise.all([
+        Promise.all(idsEsperados.map(id =>
+          db.collection("lutas").doc(String(id)).get({ source: "server" })
+        )),
+        db.collection("placares").get({ source: "server" }),
+        db.collection("areas").get({ source: "server" })
+      ]);
+      seguintes = snapsSeguintes.filter(s => s.exists).map(s => s.data());
+      placaresServidor = placares;
+      areasServidor = areas;
+    } catch (err) {
+      console.error("Erro ao verificar a próxima fase antes da correção:", err);
+      return {
+        ok: false,
+        motivo: "Não foi possível verificar a próxima fase e os placares no servidor. " +
+                "Nenhuma correção foi aplicada."
+      };
+    }
+
     if (seguintes.some(l => l.status === "finalizada")) {
       return {
         ok: false,
         motivo: "A fase seguinte já tem resultado registrado. " +
                 "Corrija primeiro a luta da fase seguinte."
+      };
+    }
+
+    let idsSeguintesTexto = new Set(seguintes.map(l => String(l.id)));
+    let lutaAtiva = placaresServidor.docs.some(doc => {
+      let placar = doc.data();
+      return idsSeguintesTexto.has(String(placar.lutaId)) &&
+        ["selecionada", "emAndamento", "finalizando"].includes(placar.estado);
+    });
+    if (lutaAtiva) {
+      return {
+        ok: false,
+        motivo: "Uma luta da fase seguinte está ativa no placar. " +
+                "Finalize ou cancele essa luta antes de corrigir."
       };
     }
   }
@@ -786,21 +958,37 @@ function corrigirResultado(idLuta) {
     let idsSeguintes = new Set(seguintes.map(l => l.id));
 
     if (idsSeguintes.size) {
+      let idsEmCache = new Set(lutas.map(l => l.id));
+      seguintes.forEach(seguinte => {
+        if (!idsEmCache.has(seguinte.id)) lutas.push(seguinte);
+      });
+
       // some das lutas...
       lutas = lutas.filter(l => !idsSeguintes.has(l.id));
       lutas.forEach(l => {
         if (idsSeguintes.has(l.proximaLutaId)) l.proximaLutaId = null;
       });
 
-      // ...e das filas das áreas
-      let areas = getAreas();
-      let mexeuAreas = false;
-      areas.forEach(a => {
-        let antes = a.lutas.length;
-        a.lutas = a.lutas.filter(id => !idsSeguintes.has(id));
-        if (a.lutas.length !== antes) mexeuAreas = true;
+      // Remove as referências sem substituir a fila por uma cópia do cache.
+      let idsSomenteServidor = seguintes
+        .filter(seguinte => !idsEmCache.has(seguinte.id))
+        .map(seguinte => seguinte.id);
+      let batch = db.batch();
+      let escreveu = false;
+      areasServidor.docs.forEach(doc => {
+        let fila = doc.data().lutas || [];
+        if (fila.some(id => idsSeguintes.has(id))) {
+          batch.update(doc.ref, {
+            lutas: firebase.firestore.FieldValue.arrayRemove(...Array.from(idsSeguintes))
+          });
+          escreveu = true;
+        }
       });
-      if (mexeuAreas) saveAreas(areas);
+      idsSomenteServidor.forEach(id => {
+        batch.delete(db.collection("lutas").doc(String(id)));
+        escreveu = true;
+      });
+      if (escreveu) batch.commit().catch(_falhaGravacao);
     }
 
     // se era a final, a categoria deixa de estar finalizada

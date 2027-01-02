@@ -190,5 +190,8 @@
     overlay.hidden = true;
     overlay.innerHTML = "";
     mostrarBarra(user, papel);
+    if (typeof window.reconciliarMataMata === "function") {
+      window.reconciliarMataMata();
+    }
   });
 })();
