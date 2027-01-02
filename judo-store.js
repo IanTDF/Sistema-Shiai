@@ -521,6 +521,7 @@ async function _reconciliarFaseMataMata(categoria, fase) {
     ref: db.collection("areas").doc(String(a.id))
   }));
 
+  await db.waitForPendingWrites();
   return db.runTransaction(async tx => {
     let [snapsOrigem, snapsDestino, snapsAreas] = await Promise.all([
       Promise.all(refsOrigem.map(ref => tx.get(ref))),
