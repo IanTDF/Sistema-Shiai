@@ -529,6 +529,19 @@ async function _reconciliarFaseMataMata(categoria, fase) {
       Promise.all(refsAreas.map(area => tx.get(area.ref)))
     ]);
 
+    let idsLutasNasFilas = new Set();
+    snapsAreas.forEach(snap => {
+      if (snap.exists) (snap.data().lutas || []).forEach(id => idsLutasNasFilas.add(String(id)));
+    });
+    let idsJaLidos = new Set([
+      ...refsOrigem.map(ref => ref.id),
+      ...refsDestino.map(ref => ref.id)
+    ]);
+    let refsLutasNasFilas = Array.from(idsLutasNasFilas)
+      .filter(id => !idsJaLidos.has(id))
+      .map(id => colecaoLutas.doc(id));
+    let snapsLutasNasFilas = await Promise.all(refsLutasNasFilas.map(ref => tx.get(ref)));
+
     let dadosOrigem = snapsOrigem.map(s => s.exists ? s.data() : null);
     if (dadosOrigem.some((l, i) =>
       !l || l.id !== lutasOrigem[i].id || l.categoriaId !== categoria.id ||
@@ -563,6 +576,63 @@ async function _reconciliarFaseMataMata(categoria, fase) {
       }
     });
 
+    let lutasPorId = new Map();
+    snapsOrigem.forEach(snap => {
+      if (snap.exists) lutasPorId.set(String(snap.data().id), snap.data());
+    });
+    snapsDestino.forEach(snap => {
+      if (snap.exists) lutasPorId.set(String(snap.data().id), snap.data());
+    });
+    snapsLutasNasFilas.forEach(snap => {
+      if (snap.exists) lutasPorId.set(String(snap.data().id), snap.data());
+    });
+
+    let areasNaTransacao = snapsAreas.map((snap, i) => snap.exists ? {
+      id: refsAreas[i].id,
+      ref: refsAreas[i].ref,
+      lutas: snap.data().lutas || [],
+      pendentes: 0
+    } : null).filter(Boolean);
+    areasNaTransacao.forEach(area => {
+      area.lutas.forEach(id => {
+        let lutaNaFila = lutasPorId.get(String(id));
+        if (lutaNaFila && lutaNaFila.status === "pendente") area.pendentes++;
+      });
+    });
+
+    let idsPorArea = new Map();
+    destinosAtualizados.forEach((destino, i) => {
+      let idDestino = String(destino.id);
+      if (areasNaTransacao.some(area => area.lutas.some(id => String(id) === idDestino))) return;
+
+      let origemA = dadosOrigem[i * 2];
+      let origemB = dadosOrigem[i * 2 + 1];
+      let idsOrigem = new Set([String(origemA.id)]);
+      if (origemB) idsOrigem.add(String(origemB.id));
+      let origemNaFila = areasNaTransacao.some(area =>
+        area.lutas.some(id => idsOrigem.has(String(id)))
+      );
+      if (!origemNaFila) return;
+
+      let menorCarga = Math.min(...areasNaTransacao.map(area => area.pendentes));
+      let empatadas = areasNaTransacao
+        .filter(area => area.pendentes === menorCarga)
+        .sort((a, b) => a.id - b.id);
+      let areaOrigemA = areasNaTransacao
+        .filter(area => area.lutas.some(id => String(id) === String(origemA.id)))
+        .sort((a, b) => a.id - b.id)[0];
+      let areaDestino = empatadas.includes(areaOrigemA)
+        ? areaOrigemA
+        : empatadas[0];
+
+      if (!areaDestino) return;
+      let ids = idsPorArea.get(areaDestino.id) || [];
+      ids.push(destino.id);
+      idsPorArea.set(areaDestino.id, ids);
+      areaDestino.lutas.push(destino.id);
+      areaDestino.pendentes++;
+    });
+
     destinosAtualizados.forEach((destino, i) => {
       if (!snapsDestino[i].exists) tx.set(refsDestino[i], destino);
     });
@@ -574,22 +644,9 @@ async function _reconciliarFaseMataMata(categoria, fase) {
       }
     });
 
-    let idsPorArea = new Map();
-    snapsAreas.forEach((snap, i) => {
-      if (!snap.exists) return;
-      let idsDaFila = snap.data().lutas || [];
-      lutasOrigem.forEach((origem, posicao) => {
-        if (posicao % 2 !== 0 || !idsDaFila.includes(origem.id)) return;
-        let idDestino = destinosAtualizados[Math.floor(posicao / 2)].id;
-        if (idsDaFila.includes(idDestino)) return;
-        let ids = idsPorArea.get(i) || [];
-        ids.push(idDestino);
-        idsPorArea.set(i, ids);
-      });
-    });
-
-    idsPorArea.forEach((ids, i) => {
-      tx.update(refsAreas[i].ref, {
+    idsPorArea.forEach((ids, areaId) => {
+      let area = areasNaTransacao.find(atual => atual.id === areaId);
+      tx.update(area.ref, {
         lutas: firebase.firestore.FieldValue.arrayUnion(...ids)
       });
     });
