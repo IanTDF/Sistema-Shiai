@@ -408,10 +408,10 @@ function registrar(idLuta, vencedor, tipoVitoria) {
   atualizarResultado(idLuta, vencedor, tipoVitoria);
   render();
 }
-function editarResultado(idLuta) {
+async function editarResultado(idLuta) {
   if (!confirm("Editar o resultado desta luta?\nO resultado atual será apagado e você escolherá o novo.")) return;
 
-  let r = corrigirResultado(idLuta);   // vem do judo-store.js
+  let r = await corrigirResultado(idLuta);   // vem do judo-store.js
 
   if (!r.ok) {
     alert(r.motivo);
