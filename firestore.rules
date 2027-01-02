@@ -48,6 +48,39 @@ service cloud.firestore {
       allow delete: if ehAdmin();
     }
 
+    match /campeonatos/{campeonatoId}/categorias/{id} {
+      allow read: if true;
+      allow create, delete: if ehAdmin();
+      allow update: if ehAdmin()
+        || (ehMesario() && soMudou(['tabela', 'finalizada', 'resultadoFinal']));
+    }
+
+    match /campeonatos/{campeonatoId}/lutas/{id} {
+      allow read: if true;
+      allow create: if ehAdmin()
+        || (ehMesario() && request.resource.data.tipo == 'mataMata'
+            && request.resource.data.status == 'pendente');
+      allow update: if ehAdmin()
+        || (ehMesario() && soMudou(['vencedor', 'tipoVitoria', 'status', 'proximaLutaId']));
+      allow delete: if ehAdmin()
+        || (ehMesario() && resource.data.tipo == 'mataMata'
+            && resource.data.status == 'pendente');
+    }
+
+    match /campeonatos/{campeonatoId}/areas/{id} {
+      allow read: if true;
+      allow create, delete: if ehAdmin();
+      allow update: if ehAdmin() || (ehMesario() && soMudou(['lutas']));
+    }
+
+    match /campeonatos/{campeonatoId}/placares/{areaId} {
+      allow read: if true;
+      allow create, update: if (ehAdmin() || ehMesario())
+        && request.resource.data.areaId is int
+        && string(request.resource.data.areaId) == areaId;
+      allow delete: if ehAdmin();
+    }
+
     match /usuarios/{uid} {
       allow read: if logado() && (request.auth.uid == uid || ehAdmin());
       allow write: if ehAdmin();

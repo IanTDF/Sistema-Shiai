@@ -342,7 +342,6 @@ async function resetarSistema() {
 
   // limpa também o que é local deste aparelho
   localStorage.removeItem("numAreas");
-  localStorage.removeItem("categoriaAtual");
   localStorage.removeItem("areaAtual");
 
   alert("Campeonato resetado com sucesso!");
@@ -372,8 +371,9 @@ function render() {
 function abrir(i) {
   // Registrar resultados agora só é feito na tela de ÁREA.
   // Esta tela mostra o chaveamento em modo de leitura.
-  localStorage.setItem("categoriaAtual", JSON.stringify(categorias[i]));
-  window.open("chaveamento.html", "_blank");
+  let params = new URLSearchParams(location.search);
+  params.set("categoria", categorias[i].id);
+  window.open("chaveamento.html?" + params.toString(), "_blank");
 }
 
 // ================= ÁREAS =================
@@ -420,7 +420,9 @@ function renderAreas() {
 }
 
 function abrirArea(id) {
-  window.open("area.html?area=" + id, "_blank");
+  let params = new URLSearchParams(location.search);
+  params.set("area", id);
+  window.open("area.html?" + params.toString(), "_blank");
 }
 
 // Se a página for recarregada, mostra as áreas já configuradas antes

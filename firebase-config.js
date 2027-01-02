@@ -10,6 +10,19 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
 
+let avisoCampeonatoAusente = false;
+function colecao(nome) {
+  const campeonatoId = new URLSearchParams(location.search).get("c");
+  if (!campeonatoId) {
+    if (!avisoCampeonatoAusente) {
+      avisoCampeonatoAusente = true;
+      alert("Nenhum campeonato foi informado. Abra esta página com ?c=ID.");
+    }
+    throw new Error("ID do campeonato ausente na URL (?c=ID).");
+  }
+  return db.collection("campeonatos").doc(campeonatoId).collection(nome);
+}
+
 // Opcional: o celular continua funcionando se o wi-fi do ginásio cair
 // e sincroniza quando a conexão voltar.
 db.enablePersistence({ synchronizeTabs: true }).catch(() => {});

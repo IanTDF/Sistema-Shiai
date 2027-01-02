@@ -3,6 +3,21 @@
 <a href="categorias.html">Ir para Categorias</a><br>
 <a href="area.html?area=1">Área 1</a><br>
 <a href="area.html?area=2">Área 2</a><br>
-<a href="chaveamento.html">Chaveamento</a><br>
+<a href="chaves.html">Chaveamento</a><br>
 <a href="placar.html?area=1">Placar público — Área 1</a><br>
 <a href="placar.html?area=2">Placar público — Área 2</a>
+
+<script>
+const campeonatoId = new URLSearchParams(location.search).get("c");
+const links = document.querySelectorAll("a");
+if (!campeonatoId) {
+  alert("Nenhum campeonato foi informado. Abra esta página com ?c=ID.");
+  links.forEach(link => link.addEventListener("click", event => event.preventDefault()));
+} else {
+  links.forEach(link => {
+    const destino = new URL(link.href);
+    destino.searchParams.set("c", campeonatoId);
+    link.href = destino.pathname + destino.search + destino.hash;
+  });
+}
+</script>

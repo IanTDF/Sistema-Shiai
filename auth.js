@@ -137,7 +137,9 @@
             `<label>Área <select id="authAreaSelect">${ids.map(i =>
               `<option value="${i}"${String(i) === atual ? " selected" : ""}>${i}</option>`).join("")}</select></label>`;
           document.getElementById("authAreaSelect").onchange = ev => {
-            location.href = "area.html?area=" + ev.target.value;
+            let params = new URLSearchParams(location.search);
+            params.set("area", ev.target.value);
+            location.href = "area.html?" + params.toString();
           };
         });
       });
@@ -145,7 +147,10 @@
   }
 
   function paginaInicial(papel) {
-    return papel === "admin" ? "categorias.html" : "area.html?area=1";
+    let pagina = papel === "admin" ? "categorias.html" : "area.html?area=1";
+    let campeonatoId = new URLSearchParams(location.search).get("c");
+    if (!campeonatoId) return pagina;
+    return pagina + (pagina.includes("?") ? "&" : "?") + "c=" + encodeURIComponent(campeonatoId);
   }
 
   mostrarCarregando();

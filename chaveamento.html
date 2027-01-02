@@ -465,9 +465,7 @@
 // ================= DADOS =================
 // Guarda só o ID: o restante é sempre relido do motor (judo-store.js),
 // para refletir automaticamente qualquer resultado registrado na área.
-let categoriaRef = JSON.parse(localStorage.getItem("categoriaAtual"));
-let categoriaId = Number(new URLSearchParams(location.search).get("categoria"))
-  || (categoriaRef && categoriaRef.id);
+let categoriaId = Number(new URLSearchParams(location.search).get("categoria"));
 
 if (!categoriaId) {
   document.body.innerHTML = "<h2>Erro: nenhuma categoria carregada</h2>";

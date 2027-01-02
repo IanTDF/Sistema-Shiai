@@ -16,7 +16,6 @@ const STORE_KEYS = {
   LUTAS: "lutas_db",
   AREAS: "areas_db",
   NUM_AREAS: "numAreas",
-  CATEGORIA_ATUAL: "categoriaAtual",
   AREA_ATUAL: "areaAtual"
 };
 
@@ -70,7 +69,7 @@ function _falhaGravacao(err) {
 function _get(key, def) {
   if (COLECOES[key]) return _clonar(_cache[key]);
 
-  // chaves locais do dispositivo (numAreas, categoriaAtual, areaAtual)
+  // chaves locais do dispositivo (numAreas, areaAtual)
   let raw = localStorage.getItem(key);
   if (!raw) return def;
   try { return JSON.parse(raw); } catch (e) { return def; }
@@ -90,7 +89,7 @@ function _set(key, value) {
   let antiga = _cache[key];
   let antigaPorId = new Map(antiga.map(x => [x.id, x]));
   let novaIds = new Set(value.map(x => x.id));
-  let col = db.collection(COLECOES[key]);
+  let col = colecao(COLECOES[key]);
   let batch = _lote || db.batch();
   let mudou = false;
 
@@ -129,7 +128,7 @@ function iniciarStore() {
     Object.keys(COLECOES).forEach(key => {
       let primeira = true;
 
-      db.collection(COLECOES[key]).onSnapshot(snap => {
+      colecao(COLECOES[key]).onSnapshot(snap => {
         _cache[key] = snap.docs.map(d => d.data()).sort((a, b) => a.id - b.id);
 
         if (primeira) {
@@ -160,10 +159,10 @@ function onStoreUpdate(callback) {
 // Substitui os localStorage.removeItem do resetarSistema()
 async function resetarCampeonato() {
   console.log("[reset] iniciando...");
-  for (const nome of Object.values(COLECOES)) {
+  for (const nome of [...Object.values(COLECOES), "placares"]) {
     // source: "server" força ler do servidor (e dá erro claro se estiver
     // sem conexão), em vez de apagar só o que estava no cache local
-    let snap = await db.collection(nome).get({ source: "server" });
+    let snap = await colecao(nome).get({ source: "server" });
     console.log(`[reset] ${nome}: ${snap.size} documento(s) no servidor`);
 
     let docs = snap.docs;
@@ -513,12 +512,12 @@ async function _reconciliarFaseMataMata(categoria, fase) {
     });
   }
 
-  let colecaoLutas = db.collection("lutas");
+  let colecaoLutas = colecao("lutas");
   let refsOrigem = lutasOrigem.map(l => colecaoLutas.doc(String(l.id)));
   let refsDestino = lutasDestino.map(l => colecaoLutas.doc(String(l.id)));
   let refsAreas = getAreas().map(a => ({
     id: a.id,
-    ref: db.collection("areas").doc(String(a.id))
+    ref: colecao("areas").doc(String(a.id))
   }));
 
   await db.waitForPendingWrites();
@@ -927,10 +926,10 @@ async function corrigirResultado(idLuta) {
     try {
       let [snapsSeguintes, placares, areas] = await Promise.all([
         Promise.all(idsEsperados.map(id =>
-          db.collection("lutas").doc(String(id)).get({ source: "server" })
+          colecao("lutas").doc(String(id)).get({ source: "server" })
         )),
-        db.collection("placares").get({ source: "server" }),
-        db.collection("areas").get({ source: "server" })
+        colecao("placares").get({ source: "server" }),
+        colecao("areas").get({ source: "server" })
       ]);
       seguintes = snapsSeguintes.filter(s => s.exists).map(s => s.data());
       placaresServidor = placares;
@@ -1043,7 +1042,7 @@ async function corrigirResultado(idLuta) {
         }
       });
       idsSomenteServidor.forEach(id => {
-        batch.delete(db.collection("lutas").doc(String(id)));
+        batch.delete(colecao("lutas").doc(String(id)));
         escreveu = true;
       });
       if (escreveu) batch.commit().catch(_falhaGravacao);

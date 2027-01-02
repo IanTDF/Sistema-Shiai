@@ -188,7 +188,7 @@ function simular(p, tipo, args, agoraMs) {
 }
 
 // ---------- acesso ao Firestore ----------
-function _ref(areaId) { return db.collection("placares").doc(String(areaId)); }
+function _ref(areaId) { return colecao("placares").doc(String(areaId)); }
 function novoId() { return (self.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(16).slice(2); }
 const ATIVOS = ["selecionada", "emAndamento"];
 
@@ -222,7 +222,7 @@ const PlacarStore = {
   // Seleciona a luta (1 ativa por área: o próprio documento da área garante isso, em transação)
   async selecionar(areaId, lutaId, sessaoId, duracaoMs) {
     return db.runTransaction(async tx => {
-      const [ps, ls, as] = await Promise.all([tx.get(_ref(areaId)), tx.get(db.collection("lutas").doc(String(lutaId))), tx.get(db.collection("areas").doc(String(areaId)))]);
+      const [ps, ls, as] = await Promise.all([tx.get(_ref(areaId)), tx.get(colecao("lutas").doc(String(lutaId))), tx.get(colecao("areas").doc(String(areaId)))]);
       const atual = ps.exists ? ps.data() : null;
       if (atual && ATIVOS.includes(atual.estado)) {
         throw atual.lutaId === lutaId ? _erro("JA_ATIVA", "Esta luta já está ativa.") : _erro("AREA_OCUPADA", "Já existe uma luta ativa nesta área.");
@@ -231,7 +231,7 @@ const PlacarStore = {
       if (!luta || luta.status !== "pendente") throw _erro("LUTA_INVALIDA", "Esta luta não está pendente.");
       if (!as.exists || !(as.data().lutas || []).includes(lutaId)) throw _erro("LUTA_INVALIDA", "Esta luta não pertence a esta área.");
       if (!luta.atletaA || !luta.atletaB || luta.atletaA === "BYE" || luta.atletaB === "BYE") throw _erro("LUTA_INVALIDA", "Aguardando atletas.");
-      const cat = await tx.get(db.collection("categorias").doc(String(luta.categoriaId)));
+      const cat = await tx.get(colecao("categorias").doc(String(luta.categoriaId)));
       const d = duracaoMs || REGRAS.duracaoPadraoMs;
       const p = {
         areaId: Number(areaId), lutaId, estado: "selecionada", iniciada: false,

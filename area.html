@@ -511,7 +511,9 @@ const placarPronto = () => !!placarSnap && (!placarSnap.metadata.fromCache || Da
 function ouvirPlacar() {
   if (cancelaPlacar) cancelaPlacar();
   relogio = criarRelogio(); placar = null; placarSnap = null; verServ = 0; tOuvir = Date.now(); ultHtmlCtl = "";
-  $("linkPlacar").href = "placar.html?area=" + areaId;
+  let params = new URLSearchParams(location.search);
+  params.set("area", areaId);
+  $("linkPlacar").href = "placar.html?" + params.toString();
   cancelaPlacar = PlacarStore.escutar(areaId, (p, snap) => {
     relogio.observar(snap); placarSnap = snap;
     if (!snap.metadata.fromCache && p) verServ = p.versao || 0;

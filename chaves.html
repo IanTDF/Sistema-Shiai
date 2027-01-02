@@ -302,7 +302,7 @@ function render() {
         </div>
         <div class="prog">${textoLutas(c, lutas)}</div>
         ${st === "finalizada" ? htmlPodio(c, lutas) : ""}
-        <a class="abrir" href="chaveamento.html?categoria=${c.id}">Abrir chave</a>
+        <a class="abrir" href="chaveamento.html?categoria=${c.id}&amp;c=${encodeURIComponent(new URLSearchParams(location.search).get("c") || "")}">Abrir chave</a>
       </article>`;
   }).join("");
 
